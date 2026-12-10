@@ -626,7 +626,7 @@
   </div>
 
   <!-- ==================== EDIT SERVICE MODAL ==================== -->
-  <div id="editModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="editModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-slate-900">Editar Servicio</h3>
@@ -680,7 +680,7 @@
   </div>
 
   <!-- ==================== ADMIN UNLOCK MODAL (when logged in as driver) ==================== -->
-  <div id="adminUnlockModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="adminUnlockModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-slate-900">Desbloquear Panel Admin</h3>
@@ -1548,8 +1548,7 @@
         ].join(",");
       });
 
-      const csvContent = "﻿" + [headers.join(","), ...rows].join("
-");
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
       downloadFile(csvContent, `reporte_colitas_${getTodayLocal()}.csv`, "text/csv;charset=utf-8;");
     });
 
@@ -1574,8 +1573,7 @@
           (off - adv).toFixed(2)
         ].join(",");
       });
-      const csvContent = "﻿" + [headers.join(","), ...rows].join("
-");
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
       downloadFile(csvContent, `resumen_global_choferes_${getTodayLocal()}.csv`, "text/csv;charset=utf-8;");
     });
 
