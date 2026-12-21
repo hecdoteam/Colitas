@@ -1,0 +1,2771 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Control de Colitas | Courtyard & InterContinental</title>
+
+  <!-- App Icons & Mobile Home Screen Meta -->
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon.png" />
+  <link rel="manifest" id="appManifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Colitas" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <script>
+    // Dynamic Web App Manifest pointing to ./icon.png for Android & iOS
+    (function () {
+      try {
+        const iconUrl = new URL("./icon.png", window.location.href).href;
+        const startUrl = new URL("./", window.location.href).href;
+        const manifest = {
+          name: "Control de Colitas",
+          short_name: "Colitas",
+          start_url: startUrl,
+          display: "standalone",
+          background_color: "#0f172a",
+          theme_color: "#0f172a",
+          icons: [
+            { src: iconUrl, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+            { src: iconUrl, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+          ]
+        };
+        const link = document.getElementById("appManifest");
+        if (link) {
+          link.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .print-only { display: none !important; }
+    @media print {
+      .no-print { display: none !important; }
+      .print-only {
+        display: inline-flex !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      body { background: #ffffff !important; }
+      .print-shadow-none { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-900 transition-all duration-200 max-w-[92vw] text-center"></div>
+
+  <!-- Firebase Warning Banner (shown only if permissions/connection fail) -->
+  <div id="dbErrorBanner" class="hidden bg-rose-600 text-white text-xs px-4 py-2.5 text-center font-medium no-print">
+    Error de conexión con Firestore. Verifica en Firebase Console → Firestore Database → Reglas que permitan lectura y escritura.
+  </div>
+
+  <!-- ==================== LOGIN VIEW ==================== -->
+  <div id="loginView" class="min-h-screen flex flex-col justify-center items-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white p-6 text-center">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight">Control de Colitas</h1>
+        <p class="text-xs text-slate-400 mt-1">Courtyard &bull; InterContinental</p>
+      </div>
+
+      <!-- Driver Login Form -->
+      <div id="driverLoginBox" class="p-6 space-y-4">
+        <div>
+          <label for="loginCedulaInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+            Número de Cédula
+          </label>
+          <input
+            id="loginCedulaInput"
+            type="text"
+            inputmode="numeric"
+            placeholder="001-0000000-0"
+            class="w-full px-4 py-3.5 text-lg font-semibold tracking-wide rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 tabular-nums"
+          />
+          <p class="text-[11px] text-slate-400 mt-1.5">Acceso exclusivo para choferes registrados. Tu sesión permanecerá abierta.</p>
+        </div>
+
+        <button
+          id="btnDriverLogin"
+          class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2"
+        >
+          <span>Entrar al Sistema</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+          </svg>
+        </button>
+
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+          <span id="connStatusLogin" class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Conectando...
+          </span>
+          <div class="flex items-center gap-3">
+            <button id="btnInstallAppLogin" type="button" class="install-app-trigger inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-emerald-700 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+              </svg>
+              <span>App</span>
+            </button>
+            <button id="btnShowAdminLogin" type="button" class="text-xs font-semibold text-slate-600 hover:text-slate-900 underline underline-offset-2">
+              Acceso Administrador
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Login Form -->
+      <div id="adminLoginBox" class="p-6 space-y-4 hidden">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-md">Modo Administrador</span>
+          <button id="btnBackToDriverLogin" type="button" class="text-xs text-slate-500 hover:text-slate-800">&larr; Volver a Cédula</button>
+        </div>
+        <div>
+          <label for="adminPassInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+            Contraseña Maestra
+          </label>
+          <input
+            id="adminPassInput"
+            type="password"
+            placeholder="Ingresa la contraseña"
+            class="w-full px-4 py-3 text-base rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-800"
+          />
+        </div>
+        <button
+          id="btnAdminLogin"
+          class="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl shadow-sm transition"
+        >
+          Entrar como Administrador
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP VIEW ==================== -->
+  <div id="appView" class="hidden max-w-4xl mx-auto">
+
+    <!-- Top Header -->
+    <header class="bg-slate-900 text-white px-4 py-3 sticky top-0 z-30 shadow-md no-print">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-base font-bold truncate" id="headerUserName">Usuario</h1>
+            <span id="headerRoleBadge" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0">Chofer</span>
+          </div>
+          <p class="text-[11px] text-slate-400 tabular-nums" id="headerUserSub">Cédula: ---</p>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnInstallAppHeader" type="button" title="Instalar ícono en inicio" class="install-app-trigger px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold transition inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            <span>App</span>
+          </button>
+          <button id="btnHeaderAdmin" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-semibold transition">
+            Admin
+          </button>
+          <button id="btnExitAdmin" type="button" title="Salir del modo administrador" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition">
+            Salir Admin
+          </button>
+          <button id="btnLogout" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600/80 text-slate-300 hover:text-white text-xs font-semibold transition">
+            Salir
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ALWAYS-VISIBLE SUMMARY CARDS (Weekly + Total Accumulated) -->
+    <section id="kpiSection" class="p-4 pb-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Card 1: Colita Semanal -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 print-shadow-none relative overflow-hidden">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Colita de la Semana</span>
+            <span id="kpiWeekRange" class="text-[11px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">Lun - Dom</span>
+          </div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="kpiWeekOfficial" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 tabular-nums">RD$ 0.00</span>
+          </div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] text-slate-500 tabular-nums">
+            <div>Cobrado s/colita: <strong id="kpiWeekPaidBase" class="text-emerald-700 font-bold block">RD$ 0.00</strong></div>
+            <div>Por cobrar s/colita: <strong id="kpiWeekPendingBase" class="text-amber-700 font-bold block">RD$ 0.00</strong></div>
+            <div>Facturado USD: <strong id="kpiWeekUsd" class="text-slate-700 font-bold block">$0.00</strong></div>
+            <div>Colita Tasa Usuario: <strong id="kpiWeekUserColita" class="text-sky-600 font-bold block">RD$ 0.00</strong></div>
+          </div>
+        </div>
+
+        <!-- Card 2: Colita Acumulada Total (Net Balance) -->
+        <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-md print-shadow-none relative overflow-hidden">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Colita Acumulada Total</span>
+            <span class="text-[11px] font-medium text-slate-300 bg-slate-800 px-2 py-0.5 rounded-full">Caja Unificada</span>
+          </div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="kpiTotalNet" class="text-2xl sm:text-3xl font-extrabold text-white tabular-nums">RD$ 0.00</span>
+          </div>
+          <div class="mt-2.5 pt-2 border-t border-slate-800 grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] text-slate-300 tabular-nums">
+            <div>Cobrado s/colita: <strong id="kpiTotalPaidBase" class="text-emerald-300 font-bold block">RD$ 0.00</strong></div>
+            <div>Por cobrar s/colita: <strong id="kpiTotalPendingBase" class="text-amber-300 font-bold block">RD$ 0.00</strong></div>
+            <div>Colita Bruta: <strong id="kpiTotalGross" class="text-emerald-400 font-bold block">RD$ 0.00</strong></div>
+            <div>Adelantos: <strong id="kpiTotalAdvances" class="text-rose-400 font-bold block">-RD$ 0.00</strong></div>
+            <div class="col-span-2 pt-1 border-t border-slate-800 flex items-center justify-between">
+              <span>Total USD facturado:</span>
+              <strong id="kpiTotalUsd" class="text-white font-bold">$0.00</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Official Rates & Hotel Breakdown Strip -->
+      <div class="mt-2.5 bg-white rounded-xl px-3.5 py-2.5 border border-slate-200 space-y-1.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3 tabular-nums">
+            <span class="text-slate-500">Pago diario hotel: <strong id="stripBaseRate" class="text-slate-800">RD$ 50.00</strong></span>
+            <span class="text-slate-300">|</span>
+            <span class="text-slate-500">Tasa General (Admin): <strong id="stripGeneralRate" class="text-emerald-700 font-bold">RD$ 60.00</strong></span>
+          </div>
+          <span class="text-[11px] text-slate-400">Diferencial oficial: <strong id="stripDiffRate" class="text-emerald-600 tabular-nums">+RD$ 10.00/USD</strong></span>
+        </div>
+        <div class="pt-1.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 tabular-nums">
+          <span>Acumulado por hotel (USD):</span>
+          <div class="flex items-center gap-3">
+            <span>Courtyard: <strong id="stripCourtyardUsd" class="text-indigo-700 font-bold">$0.00</strong></span>
+            <span class="text-slate-300">|</span>
+            <span>InterContinental: <strong id="stripInterUsd" class="text-amber-800 font-bold">$0.00</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Red Warning Banner when Base Rate >= General Rate -->
+      <div id="rateWarningBanner" class="hidden mt-2.5 bg-rose-600 text-white rounded-xl px-3.5 py-2.5 text-xs font-semibold shadow-sm flex items-start gap-2">
+        <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+        </svg>
+        <span id="rateWarningBannerText"></span>
+      </div>
+
+      <!-- Amber Admin Notice for Historical Trips with Base >= General -->
+      <div id="histRateWarningBanner" class="hidden mt-2 bg-amber-50 border border-amber-300 text-amber-900 rounded-xl px-3.5 py-2 text-[11px] font-medium flex items-start gap-2 no-print">
+        <svg class="w-4 h-4 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span id="histRateWarningBannerText"></span>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="px-4 pt-2 no-print">
+      <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 bg-slate-200/80 p-1 rounded-xl">
+        <button data-tab="register" class="nav-tab py-2 px-3 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-sm transition">
+          + Registrar
+        </button>
+        <button data-tab="reports" class="nav-tab py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+          Reportes
+        </button>
+        <button data-tab="advances" class="nav-tab py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+          Adelantos
+        </button>
+        <button id="navTabAdmin" data-tab="admin" class="nav-tab hidden col-span-3 sm:col-span-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold text-amber-800 bg-amber-100/70 hover:bg-amber-100 transition">
+          Panel Admin
+        </button>
+      </div>
+    </nav>
+
+    <!-- ==================== TAB 1: REGISTER SERVICE ==================== -->
+    <main id="tab-register" class="tab-content p-4 space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 max-w-xl mx-auto">
+        <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <span class="w-2 h-5 rounded-full bg-emerald-500"></span>
+          Nuevo Servicio Facturado
+        </h2>
+
+        <form id="serviceForm" class="space-y-4">
+          <!-- Admin-only driver selector when logged in purely as Admin -->
+          <div id="adminServiceDriverWrapper" class="hidden">
+            <label for="serviceDriverSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Chofer asignado
+            </label>
+            <select id="serviceDriverSelect" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          </div>
+
+          <!-- Hotel Segmented Control -->
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Hotel</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="cursor-pointer">
+                <input type="radio" name="hotel" value="Courtyard" class="peer sr-only" checked />
+                <div class="py-3 px-4 rounded-xl border-2 border-slate-200 text-center font-bold text-sm text-slate-600 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 peer-checked:text-indigo-800 transition">
+                  Courtyard
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="hotel" value="InterContinental" class="peer sr-only" />
+                <div class="py-3 px-4 rounded-xl border-2 border-slate-200 text-center font-bold text-sm text-slate-600 peer-checked:border-amber-600 peer-checked:bg-amber-50 peer-checked:text-amber-900 transition">
+                  InterContinental
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Date & Amount USD -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="serviceDate" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Fecha</label>
+              <input
+                id="serviceDate"
+                type="date"
+                required
+                class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label for="serviceUsd" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Monto en Dólares (USD)</label>
+              <div class="relative">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+                <input
+                  id="serviceUsd"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  placeholder="0.00"
+                  class="w-full pl-8 pr-3.5 py-3 rounded-xl border border-slate-300 text-base font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 tabular-nums"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual Rates: Locked General Rate vs User Custom Rate -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1 flex items-center gap-1">
+                <span>Tasa General (Fija)</span>
+                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+              </label>
+              <input
+                id="serviceGeneralRateDisplay"
+                type="text"
+                readonly
+                disabled
+                class="w-full px-3 py-2.5 rounded-lg bg-slate-200/70 border border-slate-300 text-sm font-bold text-slate-600 cursor-not-allowed tabular-nums"
+              />
+              <p class="text-[10px] text-slate-400 mt-1">Definida por el administrador.</p>
+            </div>
+
+            <div>
+              <label for="serviceUserRate" class="block text-[11px] font-bold uppercase tracking-wider text-sky-700 mb-1">
+                Tasa puesta por el usuario
+              </label>
+              <input
+                id="serviceUserRate"
+                type="number"
+                step="0.01"
+                min="1"
+                placeholder="Opcional (ej. 61.00)"
+                class="w-full px-3 py-2.5 rounded-lg bg-white border border-sky-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 tabular-nums"
+              />
+              <p class="text-[10px] text-slate-400 mt-1">Se recuerda automáticamente para tu próximo viaje.</p>
+            </div>
+          </div>
+
+          <!-- Optional Comment -->
+          <div>
+            <label for="serviceComment" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Comentario <span class="text-slate-400 font-normal lowercase">(opcional)</span>
+            </label>
+            <input
+              id="serviceComment"
+              type="text"
+              maxlength="140"
+              placeholder="Ej: AILA, Hab. 305, Voucher #124..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <!-- Live Calculation Preview -->
+          <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-1.5 text-xs tabular-nums">
+            <div class="flex justify-between text-slate-600">
+              <span>Cobro diario sin colita (a RD$ <span id="prevBaseRate">50.00</span>):</span>
+              <strong id="prevDailyDop" class="text-slate-900">RD$ 0.00</strong>
+            </div>
+            <div class="flex justify-between text-emerald-800 text-sm">
+              <span class="font-semibold">Colita Oficial (Tasa General):</span>
+              <strong id="prevOfficialColita" class="font-extrabold">RD$ 0.00</strong>
+            </div>
+            <div id="prevUserColitaRow" class="flex justify-between text-sky-800 hidden">
+              <span>Colita según tu tasa:</span>
+              <strong id="prevUserColita">RD$ 0.00</strong>
+            </div>
+          </div>
+
+          <button
+            id="btnSubmitService"
+            type="submit"
+            class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-sm transition text-sm sm:text-base"
+          >
+            Guardar Servicio
+          </button>
+        </form>
+      </div>
+
+      <!-- Quick View of Services for Selected Date -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden max-w-xl mx-auto">
+        <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Servicios de la fecha</h3>
+            <p id="quickDayLabel" class="text-[11px] text-slate-400 tabular-nums">---</p>
+          </div>
+          <div class="text-right tabular-nums">
+            <span id="quickDaySummary" class="text-xs font-extrabold text-emerald-700">0 servicios &bull; RD$ 0.00</span>
+          </div>
+        </div>
+        <div id="quickDayServicesList" class="divide-y divide-slate-100"></div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 2: REPORTS ==================== -->
+    <section id="tab-reports" class="tab-content hidden p-4 space-y-4">
+      <!-- Report Controls -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Grouping Selector -->
+          <div class="flex bg-slate-100 p-1 rounded-xl">
+            <button data-group="day" class="group-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm">Día</button>
+            <button data-group="week" class="group-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">Semana</button>
+            <button data-group="month" class="group-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">Mes</button>
+            <button data-group="all" class="group-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">Todo</button>
+          </div>
+
+          <!-- Hotel Filter + Export Buttons -->
+          <div class="flex items-center gap-2">
+            <select id="reportHotelFilter" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white">
+              <option value="ALL">Todos los hoteles</option>
+              <option value="Courtyard">Courtyard</option>
+              <option value="InterContinental">InterContinental</option>
+            </select>
+            <button id="btnExportCsv" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition">
+              Excel (CSV)
+            </button>
+            <button onclick="window.print()" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+              PDF / Imprimir
+            </button>
+          </div>
+        </div>
+
+        <!-- Payment Status & Optional Date Range Filter for Reports & Exports -->
+        <div class="pt-2 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
+          <div class="col-span-2 sm:col-span-1">
+            <label for="reportPayStatusFilter" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Estado de cobro</label>
+            <select id="reportPayStatusFilter" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white">
+              <option value="ALL">Todos (Cobrado + Pend.)</option>
+              <option value="PENDING">Pendientes por cobrar</option>
+              <option value="PAID">Ya cobrados</option>
+            </select>
+          </div>
+          <div>
+            <label for="reportStartDate" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Desde (opcional)</label>
+            <input id="reportStartDate" type="date" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold tabular-nums" />
+          </div>
+          <div>
+            <label for="reportEndDate" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Hasta (opcional)</label>
+            <input id="reportEndDate" type="date" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold tabular-nums" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <button id="btnClearReportDates" type="button" class="w-full py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition">
+              Limpiar fechas
+            </button>
+          </div>
+        </div>
+
+        <!-- Admin Driver Filter inside Reports -->
+        <div id="reportAdminDriverFilterBox" class="hidden pt-2 border-t border-slate-100 flex items-center gap-2">
+          <label for="reportDriverFilter" class="text-xs font-semibold text-slate-500">Ver chofer:</label>
+          <select id="reportDriverFilter" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white">
+            <option value="ALL">Todos los choferes (Reporte Global)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Filtered Summary Bar -->
+      <div id="reportSummaryBar" class="bg-white rounded-xl p-3.5 border border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs tabular-nums">
+        <div>
+          <span class="text-slate-400 block">Servicios</span>
+          <strong id="repCount" class="text-base font-bold text-slate-800">0</strong>
+        </div>
+        <div>
+          <span class="text-slate-400 block">Total USD</span>
+          <strong id="repUsd" class="text-base font-bold text-slate-800">$0.00</strong>
+        </div>
+        <div>
+          <span class="text-slate-400 block">Cobrado s/colita</span>
+          <strong id="repPaidBase" class="text-base font-extrabold text-emerald-700">RD$ 0.00</strong>
+        </div>
+        <div>
+          <span class="text-slate-400 block">Por cobrar s/colita</span>
+          <strong id="repPendingBase" class="text-base font-extrabold text-amber-700">RD$ 0.00</strong>
+        </div>
+        <div>
+          <span class="text-slate-400 block">Colita Oficial (Gen.)</span>
+          <strong id="repOfficialColita" class="text-base font-extrabold text-emerald-600">RD$ 0.00</strong>
+        </div>
+        <div>
+          <span class="text-slate-400 block">Colita Tasa Usuario</span>
+          <strong id="repUserColita" class="text-base font-bold text-sky-600">RD$ 0.00</strong>
+        </div>
+      </div>
+
+      <!-- Grouped Reports Container -->
+      <div id="reportsContainer" class="space-y-4"></div>
+    </section>
+
+    <!-- ==================== TAB 3: ADVANCES & SETTLEMENTS ==================== -->
+    <section id="tab-advances" class="tab-content hidden p-4 space-y-4">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Adelantos y Liquidaciones</h2>
+            <p class="text-xs text-slate-500">Entregas descontadas de tu colita acumulada en la caja unificada.</p>
+          </div>
+        </div>
+        <div id="advancesListContainer" class="space-y-2.5 mt-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: ADMIN PANEL ==================== -->
+    <section id="tab-admin" class="tab-content hidden p-4 space-y-5">
+
+      <!-- Admin Mode Status & Exit Bar -->
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs text-amber-900">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span><strong>Modo Administrador activo.</strong> Recuerda salir al terminar.</span>
+        </div>
+        <button id="btnExitAdminPanel" type="button" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shrink-0 transition">
+          Salir del Modo Admin
+        </button>
+      </div>
+
+      <!-- 1. Rates Configuration -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <span class="w-2 h-5 rounded-full bg-amber-500"></span>
+          1. Control de Tasas Oficiales
+        </h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="adminGeneralRateInput" class="block text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1">
+              Tasa General Oficial (RD$)
+            </label>
+            <input id="adminGeneralRateInput" type="number" step="0.01" min="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold text-base tabular-nums" />
+            <p class="text-[11px] text-slate-400 mt-1">Se aplica bloqueada a servicios nuevos de hoy en adelante.</p>
+          </div>
+
+          <div>
+            <label for="adminBaseRateInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              Tasa Base Pago Hotel (RD$)
+            </label>
+            <input id="adminBaseRateInput" type="number" step="0.01" min="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold text-base tabular-nums" />
+            <p class="text-[11px] text-slate-400 mt-1">Por defecto RD$ 50.00 (no confundir con Tasa General).</p>
+          </div>
+        </div>
+
+        <div id="adminRateInvalidHint" class="hidden rounded-xl bg-rose-50 border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700">
+          La Tasa Base debe ser menor que la Tasa General para evitar colitas en RD$ 0.00 o negativas.
+        </div>
+
+        <button id="btnSaveRates" type="button" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition">
+          Guardar Tasas
+        </button>
+
+        <!-- Retroactive date range rate tool -->
+        <div class="pt-4 border-t border-slate-100 space-y-2.5">
+          <div>
+            <p class="text-xs font-bold text-slate-800">Aplicar Tasa General a un rango de fechas:</p>
+            <p class="text-[11px] text-slate-400">Actualiza solo la Tasa General entre ambas fechas (incluidas). La tasa personal de los choferes no se toca.</p>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label for="bulkRateStartDate" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Desde</label>
+              <input id="bulkRateStartDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold tabular-nums" />
+            </div>
+            <div>
+              <label for="bulkRateEndDate" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Hasta</label>
+              <input id="bulkRateEndDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold tabular-nums" />
+            </div>
+            <div>
+              <label for="bulkRateHotel" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Hotel</label>
+              <select id="bulkRateHotel" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                <option value="ALL">Todos</option>
+                <option value="Courtyard">Courtyard</option>
+                <option value="InterContinental">InterContinental</option>
+              </select>
+            </div>
+            <div>
+              <label for="bulkRateValue" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nueva Tasa (RD$)</label>
+              <input id="bulkRateValue" type="number" step="0.01" min="1" placeholder="Ej. 60.50" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold tabular-nums" />
+            </div>
+          </div>
+          <button id="btnApplyBulkRate" type="button" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+            Actualizar Rango de Fechas
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Bulk Base Payment Control by Date Range -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2 h-5 rounded-full bg-teal-500"></span>
+            2. Control de Cobros por Rango de Fechas
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-1">Marca o desmarca el <strong>pago base</strong> (sin tocar la colita) para dejar al día registros anteriores en segundos.</p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div>
+            <label for="bulkPayStartDate" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Desde</label>
+            <input id="bulkPayStartDate" type="date" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold tabular-nums" />
+          </div>
+          <div>
+            <label for="bulkPayEndDate" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Hasta</label>
+            <input id="bulkPayEndDate" type="date" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold tabular-nums" />
+          </div>
+          <div>
+            <label for="bulkPayHotel" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Hotel</label>
+            <select id="bulkPayHotel" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+              <option value="ALL">Todos</option>
+              <option value="Courtyard">Courtyard</option>
+              <option value="InterContinental">InterContinental</option>
+            </select>
+          </div>
+          <div>
+            <label for="bulkPayDriver" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Chofer</label>
+            <select id="bulkPayDriver" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+              <option value="ALL">Todos</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label for="bulkPayPaidDate" class="block text-[10px] font-bold uppercase text-teal-700 mb-1">Fecha de cobro</label>
+            <input id="bulkPayPaidDate" type="date" class="w-full px-2.5 py-2 rounded-xl border border-teal-300 text-xs font-semibold tabular-nums" />
+          </div>
+        </div>
+
+        <div id="bulkPayPreview" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600 tabular-nums">
+          Selecciona un rango para ver los servicios coincidentes.
+        </div>
+
+        <div class="flex flex-wrap gap-2.5">
+          <button id="btnBulkMarkPaid" type="button" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+            ✓ Marcar como Cobrados
+          </button>
+          <button id="btnBulkMarkPending" type="button" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold rounded-xl transition">
+            Devolver a Pendientes
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. Drivers Whitelist Management -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <span class="w-2 h-5 rounded-full bg-indigo-500"></span>
+          3. Lista Cerrada de Choferes
+        </h2>
+
+        <form id="addDriverForm" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input id="newDriverName" type="text" required placeholder="Nombre completo" class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          <input id="newDriverCedula" type="text" inputmode="numeric" required placeholder="Cédula (001-0000000-0)" class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums" />
+          <button type="submit" class="py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition">
+            + Agregar Chofer
+          </button>
+        </form>
+
+        <div id="adminDriversList" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden"></div>
+      </div>
+
+      <!-- 4. Global Summary Table by Driver -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2 h-5 rounded-full bg-emerald-500"></span>
+            4. Estado de Cuenta por Chofer
+          </h2>
+          <button id="btnExportGlobalCsv" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold">
+            Exportar Resumen Excel
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs tabular-nums">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                <th class="py-2.5 pr-2">Chofer</th>
+                <th class="py-2.5 px-2 text-right">USD</th>
+                <th class="py-2.5 px-2 text-right">Cobrado s/Colita</th>
+                <th class="py-2.5 px-2 text-right">Por cobrar s/Colita</th>
+                <th class="py-2.5 px-2 text-right">Colita Oficial</th>
+                <th class="py-2.5 px-2 text-right">Colita Usuario</th>
+                <th class="py-2.5 px-2 text-right">Adelantos</th>
+                <th class="py-2.5 pl-2 text-right">Saldo Neto</th>
+              </tr>
+            </thead>
+            <tbody id="adminGlobalTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 5. Register Advance / Year-End Settlement -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <span class="w-2 h-5 rounded-full bg-rose-500"></span>
+          5. Registrar Adelanto o Liquidación
+        </h2>
+
+        <form id="settlementForm" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="settleDriverSelect" class="block text-xs font-semibold text-slate-500 mb-1">Chofer</label>
+              <select id="settleDriverSelect" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white"></select>
+            </div>
+            <div>
+              <label for="settleType" class="block text-xs font-semibold text-slate-500 mb-1">Tipo de movimiento</label>
+              <select id="settleType" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                <option value="adelanto">Adelanto parcial</option>
+                <option value="liquidacion">Liquidación de fin de año</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="settleDate" class="block text-xs font-semibold text-slate-500 mb-1">Fecha</label>
+              <input id="settleDate" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums" />
+            </div>
+            <div>
+              <label for="settleAmount" class="block text-xs font-semibold text-slate-500 mb-1">Monto en RD$</label>
+              <div class="flex gap-1.5">
+                <input id="settleAmount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold tabular-nums" />
+                <button id="btnFillFullBalance" type="button" title="Llenar saldo pendiente" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-[11px] font-bold text-slate-700 shrink-0">
+                  100%
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="settleNote" class="block text-xs font-semibold text-slate-500 mb-1">Nota (opcional)</label>
+              <input id="settleNote" type="text" placeholder="Ej: Entrega efectivo" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+
+          <button type="submit" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition">
+            Registrar Pago / Descuento
+          </button>
+        </form>
+      </div>
+
+      <!-- 6. Admin Password & External JSON Backup -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <h2 class="text-base font-bold text-slate-900">6. Seguridad y Respaldo Externo (.JSON)</h2>
+
+        <div class="flex flex-wrap items-end gap-2.5 pb-4 border-b border-slate-100">
+          <div>
+            <label for="newAdminPassInput" class="block text-xs font-semibold text-slate-500 mb-1">Cambiar Contraseña Admin</label>
+            <input id="newAdminPassInput" type="password" placeholder="Nueva contraseña" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <button id="btnChangeAdminPass" type="button" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl">
+            Actualizar Clave
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="btnDownloadJson" type="button" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl border border-slate-300">
+            Descargar Copia de Seguridad (.JSON)
+          </button>
+          <label class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl border border-slate-300 cursor-pointer">
+            Restaurar desde .JSON
+            <input id="inputRestoreJson" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== EDIT SERVICE MODAL ==================== -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Editar Servicio</h3>
+        <button id="btnCloseEditModal" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+
+      <form id="editServiceForm" class="space-y-3.5">
+        <input type="hidden" id="editServiceId" />
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Hotel</label>
+          <select id="editHotel" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+            <option value="Courtyard">Courtyard</option>
+            <option value="InterContinental">InterContinental</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha</label>
+            <input id="editDate" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Monto USD</label>
+            <input id="editUsd" type="number" step="0.01" min="0.01" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold tabular-nums" />
+          </div>
+        </div>
+
+        <!-- Estado pago base (sin tocar la colita) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div>
+            <label for="editBasePaid" class="block text-[11px] font-bold text-slate-600 mb-1">Estado pago base</label>
+            <select id="editBasePaid" class="w-full px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-xs font-bold">
+              <option value="pendiente">Pendiente</option>
+              <option value="cobrado">✓ Cobrado</option>
+            </select>
+          </div>
+          <div id="editBasePaidDateWrapper" class="hidden">
+            <label for="editBasePaidDate" class="block text-[11px] font-bold text-emerald-700 mb-1">Fecha de cobro</label>
+            <input id="editBasePaidDate" type="date" class="w-full px-2.5 py-2 rounded-lg bg-white border border-emerald-300 text-xs font-semibold tabular-nums" />
+          </div>
+        </div>
+
+        <!-- Rates: Admin can edit Tasa Base & Tasa General -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div>
+            <label id="editBaseRateLabel" class="block text-[11px] font-bold text-slate-500 mb-1">Tasa Base (Bloqueada)</label>
+            <input id="editBaseRate" type="number" step="0.01" min="1" readonly disabled class="w-full px-2.5 py-2 rounded-lg bg-slate-200/80 border border-slate-300 text-xs font-bold text-slate-600 cursor-not-allowed tabular-nums" />
+          </div>
+          <div>
+            <label id="editGeneralRateLabel" class="block text-[11px] font-bold text-slate-500 mb-1">Tasa General (Bloqueada)</label>
+            <input id="editGeneralRate" type="number" step="0.01" min="1" readonly disabled class="w-full px-2.5 py-2 rounded-lg bg-slate-200/80 border border-slate-300 text-xs font-bold text-slate-600 cursor-not-allowed tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-sky-700 mb-1">Tasa Usuario (RD$)</label>
+            <input id="editUserRate" type="number" step="0.01" min="1" placeholder="Opcional" class="w-full px-2.5 py-2 rounded-lg bg-white border border-sky-300 text-xs font-bold tabular-nums" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Comentario</label>
+          <input id="editComment" type="text" maxlength="140" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btnCancelEdit" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN UNLOCK MODAL (when logged in as driver) ==================== -->
+  <div id="adminUnlockModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Desbloquear Panel Admin</h3>
+        <button id="btnCloseAdminModal" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <input id="modalAdminPassInput" type="password" placeholder="Contraseña maestra" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+      <button id="btnConfirmModalAdmin" type="button" class="w-full py-2.5 bg-slate-900 text-white text-xs font-bold rounded-xl">Desbloquear</button>
+    </div>
+  </div>
+
+  <!-- ==================== INSTALL APP MODAL (iOS / Manual Guide) ==================== -->
+  <div id="installHelpModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Crear Ícono en Pantalla de Inicio</h3>
+        <button id="btnCloseInstallModal" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <div id="installHelpBody" class="text-xs text-slate-600 space-y-3"></div>
+      <button id="btnOkInstallModal" type="button" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">
+        Entendido
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== FIREBASE & APP LOGIC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDoc,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    // Your Firebase configuration (colitas-cab97)
+    const firebaseConfig = {
+      apiKey: "AIzaSyCnA8moihB7lI9oqAEfaRRCmIR-eWah59U",
+      authDomain: "colitas-cab97.firebaseapp.com",
+      projectId: "colitas-cab97",
+      storageBucket: "colitas-cab97.firebasestorage.app",
+      messagingSenderId: "936336447201",
+      appId: "1:936336447201:web:606b7c2b081f9b9f3549a0",
+      measurementId: "G-XFLCRC2NBT"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // ==================== STATE ====================
+    const SESSION_KEY = "colitas_permanent_session_v1";
+    const DRIVER_PREFS_PREFIX = "colitas_driver_prefs_v1_";
+    let session = null; // { role: 'driver' | 'admin', cedula: string | null, adminUnlocked: boolean }
+    let prefsAppliedForCedula = null;
+    let isSavingService = false;
+
+    let config = {
+      baseRate: 50.00,
+      generalRate: 60.00,
+      adminPassword: "1234"
+    };
+    let drivers = [];      // [{ id (cedula), cedula, cedulaFormatted, name, active, lastUserRate, lastHotel }]
+    let services = [];     // [{ id, driverCedula, driverName, hotel, date, usd, baseRate, generalRate, userRate, comment, createdAt }]
+    let settlements = [];  // [{ id, driverCedula, driverName, date, amountDop, type, note, createdAt }]
+
+    let currentGroupBy = "day"; // 'day' | 'week' | 'month' | 'all'
+    let currentHotelFilter = "ALL";
+    let currentPayStatusFilter = "ALL"; // 'ALL' | 'PENDING' | 'PAID'
+    let currentReportDriverFilter = "ALL";
+    let reportGroupActions = []; // Stores { title, pendingIds, paidIds } indexed by groupIdx
+    let editModalWasPaid = false;
+
+    // ==================== HELPERS ====================
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, isError = false) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white transition-all duration-200 max-w-[92vw] text-center ${
+        isError ? "bg-rose-600" : "bg-slate-900"
+      }`;
+      el.classList.remove("hidden");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function cleanCedula(val) {
+      return String(val || "").replace(/\D/g, "");
+    }
+
+    function formatCedula(val) {
+      const d = cleanCedula(val);
+      if (d.length === 11) {
+        return `${d.slice(0, 3)}-${d.slice(3, 10)}-${d.slice(10)}`;
+      }
+      return d;
+    }
+
+    function fmtDop(num) {
+      const n = Number(num || 0);
+      return "RD$ " + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtUsd(num) {
+      const n = Number(num || 0);
+      return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getTodayLocal() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseLocalDate(ymd) {
+      const [y, m, d] = ymd.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatYMD(dt) {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, "0");
+      const d = String(dt.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatHumanDate(ymd) {
+      const dt = parseLocalDate(ymd);
+      return dt.toLocaleDateString("es-DO", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    }
+
+    // Monday to Sunday week bounds
+    function getWeekBounds(ymd) {
+      const dt = parseLocalDate(ymd);
+      const day = dt.getDay(); // 0=Sun, 1=Mon...
+      const diffToMon = day === 0 ? -6 : 1 - day;
+      const mon = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + diffToMon);
+      const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+      return {
+        start: formatYMD(mon),
+        end: formatYMD(sun),
+        label: `${mon.toLocaleDateString("es-DO", { day: "numeric", month: "short" })} - ${sun.toLocaleDateString("es-DO", { day: "numeric", month: "short", year: "numeric" })}`
+      };
+    }
+
+    function isServicePaid(s) {
+      return s?.basePaid === true;
+    }
+
+    function calcServiceMetrics(s) {
+      const usd = Number(s.usd || 0);
+      const base = Number(s.baseRate ?? config.baseRate ?? 50);
+      const genRate = Number(s.generalRate ?? config.generalRate ?? 60);
+      const hasUserRate = s.userRate !== null && s.userRate !== undefined && s.userRate !== "" && !isNaN(Number(s.userRate));
+      const uRate = hasUserRate ? Number(s.userRate) : genRate;
+
+      const dailyPaidDop = usd * base;
+      const officialColita = usd * (genRate - base);
+      const userColita = usd * (uRate - base);
+      const isPaid = isServicePaid(s);
+      const basePaidDate = isPaid ? (s.basePaidDate || "") : "";
+
+      return { usd, base, genRate, uRate, hasUserRate, dailyPaidDop, officialColita, userColita, isPaid, basePaidDate };
+    }
+
+    function renderPayStatusControls(s, m) {
+      const safeId = escapeHtml(s.id);
+      const btn = m.isPaid
+        ? `<button type="button" onclick="toggleServicePaid('${safeId}')" title="${m.basePaidDate ? `Cobrado el ${escapeHtml(m.basePaidDate)}` : "Cobrado"}" class="no-print px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 text-[11px] font-bold transition">&#10003; Cobrado</button>`
+        : `<button type="button" onclick="toggleServicePaid('${safeId}')" title="Toque para marcar como cobrado" class="no-print px-2 py-0.5 rounded-lg bg-amber-50 hover:bg-emerald-50 text-amber-800 hover:text-emerald-800 border border-amber-300 hover:border-emerald-300 text-[11px] font-bold transition">Pendiente</button>`;
+
+      const printBadge = m.isPaid
+        ? `<span class="print-only px-1.5 py-0.5 rounded border border-emerald-500 bg-emerald-50 text-emerald-800 text-[9px] font-extrabold uppercase tracking-wide">COBRADO</span>`
+        : `<span class="print-only px-1.5 py-0.5 rounded border border-amber-500 bg-amber-50 text-amber-800 text-[9px] font-extrabold uppercase tracking-wide">PENDIENTE</span>`;
+
+      return { btn, printBadge };
+    }
+
+    // ==================== DRIVER PREFERENCES (LAST RATE & HOTEL) ====================
+    function getLocalDriverPrefs(cedula) {
+      try {
+        const raw = localStorage.getItem(DRIVER_PREFS_PREFIX + cedula);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveLocalDriverPrefs(cedula, prefs) {
+      try {
+        localStorage.setItem(DRIVER_PREFS_PREFIX + cedula, JSON.stringify(prefs));
+      } catch (e) {}
+    }
+
+    function applyDriverFormDefaults(cedula, driverDoc) {
+      if (!cedula || prefsAppliedForCedula === cedula) return;
+
+      const localPrefs = getLocalDriverPrefs(cedula);
+      const source = driverDoc || localPrefs;
+      if (!source) return;
+
+      if (source.lastHotel === "Courtyard" || source.lastHotel === "InterContinental") {
+        const radio = document.querySelector(`input[name="hotel"][value="${source.lastHotel}"]`);
+        if (radio) radio.checked = true;
+      }
+
+      if (source.lastUserRate !== undefined) {
+        $("serviceUserRate").value =
+          source.lastUserRate !== null && source.lastUserRate !== "" && !isNaN(Number(source.lastUserRate))
+            ? source.lastUserRate
+            : "";
+      }
+
+      if (driverDoc) {
+        prefsAppliedForCedula = cedula;
+        saveLocalDriverPrefs(cedula, {
+          lastHotel: driverDoc.lastHotel || "Courtyard",
+          lastUserRate: driverDoc.lastUserRate ?? null
+        });
+      }
+      updateFormPreview();
+    }
+
+    // ==================== PWA INSTALL / HOME SCREEN ICON ====================
+    let deferredInstallPrompt = null;
+
+    function isStandaloneMode() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+
+    function isIosDevice() {
+      return /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+    }
+
+    function updateInstallButtonsVisibility() {
+      const hide = isStandaloneMode();
+      document.querySelectorAll(".install-app-trigger").forEach((btn) => {
+        if (hide) btn.classList.add("hidden");
+        else btn.classList.remove("hidden");
+      });
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      updateInstallButtonsVisibility();
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      updateInstallButtonsVisibility();
+      showToast("Ícono creado en la pantalla de inicio");
+    });
+
+    async function handleInstallTrigger() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          deferredInstallPrompt = null;
+          updateInstallButtonsVisibility();
+        }
+        return;
+      }
+
+      const body = $("installHelpBody");
+      if (isIosDevice()) {
+        body.innerHTML = `
+          <p class="text-slate-700 font-medium">En iPhone (Safari), crea el ícono en 2 pasos:</p>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <p><strong>1.</strong> Toca el botón <strong>Compartir</strong> (el cuadro con la flecha hacia arriba en la barra de Safari).</p>
+            <p><strong>2.</strong> Desliza hacia abajo y selecciona <strong>"Agregar a inicio"</strong>.</p>
+          </div>
+        `;
+      } else {
+        body.innerHTML = `
+          <p class="text-slate-700 font-medium">Para agregar el ícono en tu teléfono:</p>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <p><strong>1.</strong> Abre el menú de tu navegador (los <strong>3 puntos</strong> arriba o abajo).</p>
+            <p><strong>2.</strong> Toca <strong>"Instalar aplicación"</strong> o <strong>"Agregar a la pantalla principal"</strong>.</p>
+          </div>
+        `;
+      }
+      $("installHelpModal").classList.remove("hidden");
+    }
+
+    document.querySelectorAll(".install-app-trigger").forEach((btn) => {
+      btn.addEventListener("click", handleInstallTrigger);
+    });
+    $("btnCloseInstallModal").addEventListener("click", () => $("installHelpModal").classList.add("hidden"));
+    $("btnOkInstallModal").addEventListener("click", () => $("installHelpModal").classList.add("hidden"));
+
+    // ==================== FIRESTORE SYNC ====================
+    async function initFirestoreListeners() {
+      try {
+        const settingsRef = doc(db, "config", "settings");
+        const snap = await getDoc(settingsRef);
+        if (!snap.exists()) {
+          await setDoc(settingsRef, config);
+        }
+
+        $("connStatusLogin").innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Conectado en línea`;
+        $("dbErrorBanner").classList.add("hidden");
+
+        onSnapshot(settingsRef, (docSnap) => {
+          if (docSnap.exists()) {
+            config = { ...config, ...docSnap.data() };
+            refreshUI();
+          }
+        }, handleDbError);
+
+        onSnapshot(collection(db, "drivers"), (snapshot) => {
+          drivers = snapshot.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+          validateActiveSession();
+          refreshUI();
+        }, handleDbError);
+
+        onSnapshot(collection(db, "services"), (snapshot) => {
+          services = snapshot.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
+          refreshUI();
+        }, handleDbError);
+
+        onSnapshot(collection(db, "settlements"), (snapshot) => {
+          settlements = snapshot.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
+          refreshUI();
+        }, handleDbError);
+
+      } catch (err) {
+        handleDbError(err);
+      }
+    }
+
+    function handleDbError(err) {
+      console.error("Firestore error:", err);
+      $("dbErrorBanner").classList.remove("hidden");
+      $("connStatusLogin").innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Error de permisos DB`;
+    }
+
+    // ==================== SESSION MANAGEMENT ====================
+    function loadSavedSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (raw) {
+          session = JSON.parse(raw);
+          enterApp();
+        }
+      } catch (e) {
+        localStorage.removeItem(SESSION_KEY);
+      }
+    }
+
+    function saveSession(newSession) {
+      session = newSession;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    }
+
+    function validateActiveSession() {
+      if (!session) return;
+      if (session.role === "driver" && drivers.length > 0) {
+        const found = drivers.find((d) => d.cedula === session.cedula);
+        if (!found || found.active === false) {
+          logout();
+          showToast("Tu acceso ha sido desactivado por el administrador.", true);
+        }
+      }
+    }
+
+    function exitAdminMode() {
+      if (!session) return;
+      if (session.role === "driver") {
+        saveSession({ ...session, adminUnlocked: false });
+        currentReportDriverFilter = "ALL";
+        refreshUI();
+        switchTab("register");
+        showToast("Saliste del modo Administrador");
+      } else {
+        logout();
+        showToast("Sesión de Administrador cerrada");
+      }
+    }
+
+    function logout() {
+      session = null;
+      prefsAppliedForCedula = null;
+      localStorage.removeItem(SESSION_KEY);
+      $("appView").classList.add("hidden");
+      $("loginView").classList.remove("hidden");
+      $("loginCedulaInput").value = "";
+      $("adminPassInput").value = "";
+    }
+
+    function enterApp() {
+      $("loginView").classList.add("hidden");
+      $("appView").classList.remove("hidden");
+      const today = getTodayLocal();
+      $("serviceDate").value = today;
+      $("bulkRateStartDate").value = today;
+      $("bulkRateEndDate").value = today;
+      $("bulkPayStartDate").value = today;
+      $("bulkPayEndDate").value = today;
+      $("bulkPayPaidDate").value = today;
+      $("settleDate").value = today;
+      if (session?.cedula) {
+        applyDriverFormDefaults(session.cedula, null);
+      }
+      refreshUI();
+    }
+
+    // ==================== LOGIN EVENTS ====================
+    $("loginCedulaInput").addEventListener("input", (e) => {
+      const digits = cleanCedula(e.target.value).slice(0, 11);
+      if (digits.length > 10) {
+        e.target.value = `${digits.slice(0, 3)}-${digits.slice(3, 10)}-${digits.slice(10)}`;
+      } else if (digits.length > 3) {
+        e.target.value = `${digits.slice(0, 3)}-${digits.slice(3)}`;
+      } else {
+        e.target.value = digits;
+      }
+    });
+
+    $("btnDriverLogin").addEventListener("click", async () => {
+      const cedula = cleanCedula($("loginCedulaInput").value);
+      if (cedula.length < 6) {
+        showToast("Ingresa un número de cédula válido.", true);
+        return;
+      }
+
+      try {
+        const dSnap = await getDoc(doc(db, "drivers", cedula));
+        if (!dSnap.exists() || dSnap.data().active === false) {
+          showToast("Cédula no autorizada o inactiva. Contacta al administrador.", true);
+          return;
+        }
+        prefsAppliedForCedula = null;
+        saveSession({ role: "driver", cedula, adminUnlocked: false });
+        enterApp();
+        applyDriverFormDefaults(cedula, dSnap.data());
+        showToast(`Bienvenido, ${dSnap.data().name}`);
+      } catch (err) {
+        showToast("Error al verificar cédula. Revisa tu conexión.", true);
+      }
+    });
+
+    $("btnShowAdminLogin").addEventListener("click", () => {
+      $("driverLoginBox").classList.add("hidden");
+      $("adminLoginBox").classList.remove("hidden");
+      $("adminPassInput").focus();
+    });
+
+    $("btnBackToDriverLogin").addEventListener("click", () => {
+      $("adminLoginBox").classList.add("hidden");
+      $("driverLoginBox").classList.remove("hidden");
+    });
+
+    $("btnAdminLogin").addEventListener("click", () => {
+      const pass = $("adminPassInput").value;
+      if (pass === String(config.adminPassword)) {
+        saveSession({ role: "admin", cedula: null, adminUnlocked: true });
+        enterApp();
+        switchTab("admin");
+        showToast("Sesión de Administrador iniciada");
+      } else {
+        showToast("Contraseña incorrecta", true);
+      }
+    });
+
+    $("btnLogout").addEventListener("click", () => {
+      logout();
+      showToast("Sesión cerrada");
+    });
+
+    $("btnExitAdmin").addEventListener("click", exitAdminMode);
+    $("btnExitAdminPanel").addEventListener("click", exitAdminMode);
+
+    // Unlock Admin from Driver session
+    $("btnHeaderAdmin").addEventListener("click", () => {
+      if (session?.adminUnlocked) {
+        switchTab("admin");
+      } else {
+        $("modalAdminPassInput").value = "";
+        $("adminUnlockModal").classList.remove("hidden");
+        $("modalAdminPassInput").focus();
+      }
+    });
+
+    $("btnCloseAdminModal").addEventListener("click", () => $("adminUnlockModal").classList.add("hidden"));
+    $("btnConfirmModalAdmin").addEventListener("click", () => {
+      if ($("modalAdminPassInput").value === String(config.adminPassword)) {
+        saveSession({ ...session, adminUnlocked: true });
+        $("adminUnlockModal").classList.add("hidden");
+        refreshUI();
+        switchTab("admin");
+        showToast("Panel Administrador desbloqueado");
+      } else {
+        showToast("Contraseña incorrecta", true);
+      }
+    });
+
+    // ==================== NAVIGATION TABS ====================
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-content").forEach((el) => el.classList.add("hidden"));
+      document.querySelectorAll(".nav-tab").forEach((btn) => {
+        btn.classList.remove("bg-white", "text-slate-900", "shadow-sm", "font-bold");
+        btn.classList.add("text-slate-600", "font-semibold");
+      });
+
+      const target = $(`tab-${tabName}`);
+      if (target) target.classList.remove("hidden");
+
+      const activeBtn = document.querySelector(`.nav-tab[data-tab="${tabName}"]`);
+      if (activeBtn) {
+        activeBtn.classList.add("bg-white", "text-slate-900", "shadow-sm", "font-bold");
+        activeBtn.classList.remove("text-slate-600", "font-semibold");
+      }
+    }
+
+    document.querySelectorAll(".nav-tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // ==================== LIVE FORM PREVIEW ====================
+    function updateFormPreview() {
+      const usd = parseFloat($("serviceUsd").value) || 0;
+      const base = Number(config.baseRate || 50);
+      const gen = Number(config.generalRate || 60);
+      const userRateRaw = $("serviceUserRate").value;
+      const hasUser = userRateRaw !== "" && !isNaN(parseFloat(userRateRaw));
+      const userRate = hasUser ? parseFloat(userRateRaw) : gen;
+
+      $("prevBaseRate").textContent = base.toFixed(2);
+      $("prevDailyDop").textContent = fmtDop(usd * base);
+      const prevColita = usd * (gen - base);
+      $("prevOfficialColita").textContent = fmtDop(prevColita);
+      $("prevOfficialColita").className = gen <= base ? "font-extrabold text-rose-600" : "font-extrabold";
+
+      if (hasUser) {
+        $("prevUserColitaRow").classList.remove("hidden");
+        $("prevUserColita").textContent = fmtDop(usd * (userRate - base));
+      } else {
+        $("prevUserColitaRow").classList.add("hidden");
+      }
+    }
+
+    $("serviceUsd").addEventListener("input", updateFormPreview);
+    $("serviceUserRate").addEventListener("input", updateFormPreview);
+    $("serviceDate").addEventListener("change", renderQuickDayServices);
+    $("serviceDriverSelect").addEventListener("change", renderQuickDayServices);
+
+    // ==================== CREATE SERVICE ====================
+    $("serviceForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!session || isSavingService) return;
+
+      let targetCedula = session.cedula;
+      let targetName = "";
+
+      if (session.role === "admin" && !targetCedula) {
+        targetCedula = $("serviceDriverSelect").value;
+        const dObj = drivers.find((d) => d.cedula === targetCedula);
+        if (!dObj) {
+          showToast("Primero agrega un chofer en el Panel Admin.", true);
+          return;
+        }
+        targetName = dObj.name;
+      } else {
+        const dObj = drivers.find((d) => d.cedula === targetCedula);
+        targetName = dObj ? dObj.name : targetCedula;
+      }
+
+      const hotel = document.querySelector('input[name="hotel"]:checked').value;
+      const date = $("serviceDate").value;
+      const usd = parseFloat($("serviceUsd").value);
+      const userRateRaw = $("serviceUserRate").value.trim();
+      const userRate = userRateRaw !== "" ? parseFloat(userRateRaw) : null;
+      const comment = $("serviceComment").value.trim();
+
+      if (!date || isNaN(usd) || usd <= 0) {
+        showToast("Verifica la fecha y el monto en dólares.", true);
+        return;
+      }
+
+      isSavingService = true;
+      const submitBtn = $("btnSubmitService");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Guardando...";
+
+      try {
+        await addDoc(collection(db, "services"), {
+          driverCedula: targetCedula,
+          driverName: targetName,
+          hotel,
+          date,
+          usd,
+          baseRate: Number(config.baseRate || 50),
+          generalRate: Number(config.generalRate || 60),
+          userRate,
+          comment,
+          basePaid: false,
+          basePaidDate: null,
+          createdAt: Date.now()
+        });
+
+        // Remember last userRate and last hotel for this driver
+        if (targetCedula) {
+          saveLocalDriverPrefs(targetCedula, { lastHotel: hotel, lastUserRate: userRate });
+          updateDoc(doc(db, "drivers", targetCedula), {
+            lastHotel: hotel,
+            lastUserRate: userRate
+          }).catch(() => {});
+        }
+
+        // Keep hotel & userRate pre-filled for next trip; only clear USD & comment
+        $("serviceUsd").value = "";
+        $("serviceComment").value = "";
+        updateFormPreview();
+        showToast("Servicio guardado correctamente");
+      } catch (err) {
+        showToast("No se pudo guardar el servicio.", true);
+      } finally {
+        isSavingService = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Guardar Servicio";
+      }
+    });
+
+    // ==================== QUICK DAY SERVICES LIST ====================
+    function renderQuickDayServices() {
+      if (!session) return;
+      const selectedDate = $("serviceDate").value || getTodayLocal();
+      const targetCedula = session.cedula || $("serviceDriverSelect").value;
+
+      $("quickDayLabel").textContent = formatHumanDate(selectedDate);
+
+      const dayItems = services.filter(
+        (s) => s.date === selectedDate && (!targetCedula || s.driverCedula === targetCedula)
+      );
+
+      const totalColita = dayItems.reduce((acc, s) => acc + calcServiceMetrics(s).officialColita, 0);
+      const pendingCount = dayItems.filter((s) => !isServicePaid(s)).length;
+      const statusSuffix = dayItems.length > 0
+        ? (pendingCount > 0 ? ` • ${pendingCount} pend.` : " • Todo cobrado")
+        : "";
+      $("quickDaySummary").textContent = `${dayItems.length} servicio(s) • ${fmtDop(totalColita)}${statusSuffix}`;
+
+      const listEl = $("quickDayServicesList");
+      if (dayItems.length === 0) {
+        listEl.innerHTML = `<p class="p-4 text-xs text-slate-400 text-center">No hay servicios registrados en esta fecha.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = dayItems
+        .map((s) => {
+          const m = calcServiceMetrics(s);
+          const badge =
+            s.hotel === "Courtyard"
+              ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800">Courtyard</span>`
+              : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900">InterContinental</span>`;
+          const userTag = m.hasUserRate
+            ? `<span class="text-sky-700 font-semibold">Tasa Usu: ${m.uRate.toFixed(2)} (${fmtDop(m.userColita)})</span>`
+            : "";
+          const { btn: payBtn, printBadge } = renderPayStatusControls(s, m);
+          const paidDateHint = m.isPaid && m.basePaidDate
+            ? `<span class="text-[10px] text-emerald-700 font-medium tabular-nums">Cobrado: ${escapeHtml(m.basePaidDate)}</span>`
+            : "";
+          const safeId = escapeHtml(s.id);
+
+          return `
+            <div class="p-3 space-y-2 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 space-y-0.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${badge}
+                    <strong class="text-slate-800 tabular-nums">${fmtUsd(m.usd)}</strong>
+                    <span class="text-[11px] text-slate-500 tabular-nums">Base: ${fmtDop(m.dailyPaidDop)}</span>
+                    ${userTag}
+                    ${printBadge}
+                  </div>
+                  ${s.comment ? `<p class="text-[11px] text-slate-500 break-words">${escapeHtml(s.comment)}</p>` : ""}
+                  ${paidDateHint}
+                </div>
+                <span class="font-extrabold ${m.officialColita <= 0 ? "text-rose-600" : "text-emerald-600"} tabular-nums shrink-0">${fmtDop(m.officialColita)}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 no-print">
+                ${payBtn}
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="openEditModal('${safeId}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700">Editar</button>
+                  <button type="button" onclick="deleteService('${safeId}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-600">Borrar</button>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    // ==================== PAYMENT STATUS TOGGLES ====================
+    window.toggleServicePaid = async function (id) {
+      const srv = services.find((s) => s.id === id);
+      if (!srv) return;
+      const currentlyPaid = isServicePaid(srv);
+
+      if (currentlyPaid) {
+        if (!confirm("¿Devolver este servicio a Pendiente?\n\nEsto solo afecta el control del pago base (la colita no cambia).")) {
+          return;
+        }
+        try {
+          await updateDoc(doc(db, "services", id), { basePaid: false, basePaidDate: null });
+          showToast("Servicio marcado como Pendiente");
+        } catch (err) {
+          showToast("Error al actualizar estado de cobro", true);
+        }
+      } else {
+        const today = getTodayLocal();
+        try {
+          await updateDoc(doc(db, "services", id), { basePaid: true, basePaidDate: today });
+          showToast(`Marcado como Cobrado (${today})`);
+        } catch (err) {
+          showToast("Error al marcar como cobrado", true);
+        }
+      }
+    };
+
+    window.markGroupPaidStatus = async function (groupIdx, markPaid) {
+      const group = reportGroupActions[groupIdx];
+      if (!group) return;
+      const targetIds = markPaid ? group.pendingIds : group.paidIds;
+      if (!targetIds || targetIds.length === 0) return;
+
+      if (markPaid) {
+        if (!confirm(`¿Marcar como COBRADOS los ${targetIds.length} servicio(s) pendientes de "${group.title}"?\n\nSolo se actualiza el pago base (la colita no cambia).`)) {
+          return;
+        }
+      } else {
+        if (!confirm(`¿Desmarcar y devolver a PENDIENTE los ${targetIds.length} servicio(s) de "${group.title}"?\n\nSolo se actualiza el pago base (la colita no cambia).`)) {
+          return;
+        }
+      }
+
+      const paidDate = getTodayLocal();
+      try {
+        for (let i = 0; i < targetIds.length; i += 450) {
+          const chunk = targetIds.slice(i, i + 450);
+          const batch = writeBatch(db);
+          chunk.forEach((id) => {
+            batch.update(doc(db, "services", id), {
+              basePaid: markPaid,
+              basePaidDate: markPaid ? paidDate : null
+            });
+          });
+          await batch.commit();
+        }
+        showToast(
+          markPaid
+            ? `${targetIds.length} servicio(s) marcados como Cobrados`
+            : `${targetIds.length} servicio(s) devueltos a Pendiente`
+        );
+      } catch (err) {
+        showToast("Error al actualizar el grupo", true);
+      }
+    };
+
+    // ==================== EDIT & DELETE SERVICE ====================
+    window.openEditModal = function (id) {
+      const srv = services.find((s) => s.id === id);
+      if (!srv) return;
+      const isAdmin = session?.role === "admin" || session?.adminUnlocked;
+
+      $("editServiceId").value = srv.id;
+      $("editHotel").value = srv.hotel;
+      $("editDate").value = srv.date;
+      $("editUsd").value = srv.usd;
+
+      const paid = isServicePaid(srv);
+      editModalWasPaid = paid;
+      $("editBasePaid").value = paid ? "cobrado" : "pendiente";
+      $("editBasePaidDate").value = srv.basePaidDate || getTodayLocal();
+      $("editBasePaidDateWrapper").classList.toggle("hidden", !paid);
+
+      const baseInput = $("editBaseRate");
+      const baseLabel = $("editBaseRateLabel");
+      baseInput.value = Number(srv.baseRate ?? config.baseRate ?? 50).toFixed(2);
+
+      const genInput = $("editGeneralRate");
+      const genLabel = $("editGeneralRateLabel");
+      genInput.value = Number(srv.generalRate ?? config.generalRate ?? 60).toFixed(2);
+
+      if (isAdmin) {
+        baseInput.disabled = false;
+        baseInput.readOnly = false;
+        baseInput.className = "w-full px-2.5 py-2 rounded-lg bg-white border border-amber-400 text-xs font-bold text-slate-900 tabular-nums";
+        baseLabel.textContent = "Tasa Base (Admin RD$)";
+
+        genInput.disabled = false;
+        genInput.readOnly = false;
+        genInput.className = "w-full px-2.5 py-2 rounded-lg bg-white border border-amber-400 text-xs font-bold text-slate-900 tabular-nums";
+        genLabel.textContent = "Tasa General (Admin RD$)";
+      } else {
+        baseInput.disabled = true;
+        baseInput.readOnly = true;
+        baseInput.className = "w-full px-2.5 py-2 rounded-lg bg-slate-200/80 border border-slate-300 text-xs font-bold text-slate-600 cursor-not-allowed tabular-nums";
+        baseLabel.textContent = "Tasa Base (Bloqueada)";
+
+        genInput.disabled = true;
+        genInput.readOnly = true;
+        genInput.className = "w-full px-2.5 py-2 rounded-lg bg-slate-200/80 border border-slate-300 text-xs font-bold text-slate-600 cursor-not-allowed tabular-nums";
+        genLabel.textContent = "Tasa General (Bloqueada)";
+      }
+
+      $("editUserRate").value = srv.userRate !== null && srv.userRate !== undefined ? srv.userRate : "";
+      $("editComment").value = srv.comment || "";
+      $("editModal").classList.remove("hidden");
+    };
+
+    $("editBasePaid").addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (val === "pendiente") {
+        if (editModalWasPaid && !confirm("¿Devolver este servicio de Cobrado a Pendiente?\n\nEsto solo afecta el control del pago base (la colita no cambia).")) {
+          e.target.value = "cobrado";
+          return;
+        }
+        $("editBasePaidDateWrapper").classList.add("hidden");
+      } else {
+        if (!$("editBasePaidDate").value) {
+          $("editBasePaidDate").value = getTodayLocal();
+        }
+        $("editBasePaidDateWrapper").classList.remove("hidden");
+      }
+    });
+
+    $("btnCloseEditModal").addEventListener("click", () => $("editModal").classList.add("hidden"));
+    $("btnCancelEdit").addEventListener("click", () => $("editModal").classList.add("hidden"));
+
+    $("editServiceForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = $("editServiceId").value;
+      const hotel = $("editHotel").value;
+      const date = $("editDate").value;
+      const usd = parseFloat($("editUsd").value);
+      const userRateRaw = $("editUserRate").value.trim();
+      const userRate = userRateRaw !== "" ? parseFloat(userRateRaw) : null;
+      const comment = $("editComment").value.trim();
+      const isPaid = $("editBasePaid").value === "cobrado";
+      const basePaidDate = isPaid ? ($("editBasePaidDate").value || getTodayLocal()) : null;
+      const isAdmin = session?.role === "admin" || session?.adminUnlocked;
+
+      if (!date || isNaN(usd) || usd <= 0) {
+        showToast("Datos inválidos", true);
+        return;
+      }
+
+      const payload = { hotel, date, usd, userRate, comment, basePaid: isPaid, basePaidDate };
+      if (isAdmin) {
+        const editedBase = parseFloat($("editBaseRate").value);
+        const editedGen = parseFloat($("editGeneralRate").value);
+        if (isNaN(editedBase) || editedBase <= 0 || isNaN(editedGen) || editedGen <= 0) {
+          showToast("Tasas inválidas", true);
+          return;
+        }
+        if (editedBase >= editedGen) {
+          showToast("La Tasa Base debe ser menor que la Tasa General.", true);
+          return;
+        }
+        payload.baseRate = editedBase;
+        payload.generalRate = editedGen;
+      }
+
+      try {
+        await updateDoc(doc(db, "services", id), payload);
+        $("editModal").classList.add("hidden");
+        showToast("Servicio actualizado");
+      } catch (err) {
+        showToast("Error al actualizar servicio", true);
+      }
+    });
+
+    window.deleteService = async function (id) {
+      if (!confirm("¿Eliminar este servicio de forma permanente?")) return;
+      try {
+        await deleteDoc(doc(db, "services", id));
+        showToast("Servicio eliminado");
+      } catch (err) {
+        showToast("Error al eliminar", true);
+      }
+    };
+
+    // ==================== REPORT GROUPING & FILTERS ====================
+    document.querySelectorAll(".group-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentGroupBy = btn.dataset.group;
+        document.querySelectorAll(".group-btn").forEach((b) => {
+          b.classList.remove("bg-white", "text-slate-900", "shadow-sm", "font-bold");
+          b.classList.add("text-slate-600", "font-semibold");
+        });
+        btn.classList.add("bg-white", "text-slate-900", "shadow-sm", "font-bold");
+        btn.classList.remove("text-slate-600", "font-semibold");
+        renderReports();
+      });
+    });
+
+    $("reportHotelFilter").addEventListener("change", (e) => {
+      currentHotelFilter = e.target.value;
+      renderReports();
+    });
+
+    $("reportPayStatusFilter").addEventListener("change", (e) => {
+      currentPayStatusFilter = e.target.value;
+      renderReports();
+    });
+
+    $("reportDriverFilter").addEventListener("change", (e) => {
+      currentReportDriverFilter = e.target.value;
+      renderReports();
+    });
+
+    $("reportStartDate").addEventListener("change", renderReports);
+    $("reportEndDate").addEventListener("change", renderReports);
+    $("btnClearReportDates").addEventListener("click", () => {
+      $("reportStartDate").value = "";
+      $("reportEndDate").value = "";
+      renderReports();
+    });
+
+    function getScopedServices() {
+      let list = services;
+      if (session?.role === "driver" && !session.adminUnlocked) {
+        list = list.filter((s) => s.driverCedula === session.cedula);
+      } else if (session?.role === "driver" && session.adminUnlocked) {
+        if (currentReportDriverFilter !== "ALL") {
+          list = list.filter((s) => s.driverCedula === currentReportDriverFilter);
+        }
+      } else if (session?.role === "admin") {
+        if (currentReportDriverFilter !== "ALL") {
+          list = list.filter((s) => s.driverCedula === currentReportDriverFilter);
+        }
+      }
+
+      if (currentHotelFilter !== "ALL") {
+        list = list.filter((s) => s.hotel === currentHotelFilter);
+      }
+
+      if (currentPayStatusFilter === "PAID") {
+        list = list.filter((s) => isServicePaid(s));
+      } else if (currentPayStatusFilter === "PENDING") {
+        list = list.filter((s) => !isServicePaid(s));
+      }
+
+      const start = $("reportStartDate").value;
+      const end = $("reportEndDate").value;
+      if (start) {
+        list = list.filter((s) => s.date >= start);
+      }
+      if (end) {
+        list = list.filter((s) => s.date <= end);
+      }
+      return list;
+    }
+
+    function renderReports() {
+      const list = getScopedServices();
+      let totalUsd = 0, totalPaidBase = 0, totalPendingBase = 0, totalOfficial = 0, totalUser = 0;
+
+      list.forEach((s) => {
+        const m = calcServiceMetrics(s);
+        totalUsd += m.usd;
+        if (m.isPaid) totalPaidBase += m.dailyPaidDop;
+        else totalPendingBase += m.dailyPaidDop;
+        totalOfficial += m.officialColita;
+        totalUser += m.userColita;
+      });
+
+      $("repCount").textContent = list.length;
+      $("repUsd").textContent = fmtUsd(totalUsd);
+      $("repPaidBase").textContent = fmtDop(totalPaidBase);
+      $("repPendingBase").textContent = fmtDop(totalPendingBase);
+      $("repOfficialColita").textContent = fmtDop(totalOfficial);
+      $("repUserColita").textContent = fmtDop(totalUser);
+
+      reportGroupActions = [];
+      const container = $("reportsContainer");
+      if (list.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-400 border border-slate-200">No hay servicios registrados con este filtro.</div>`;
+        return;
+      }
+
+      // Group items
+      const groups = new Map();
+      list.forEach((s) => {
+        let key = "ALL";
+        let title = "Todos los Servicios";
+
+        if (currentGroupBy === "day") {
+          key = s.date;
+          title = formatHumanDate(s.date);
+        } else if (currentGroupBy === "week") {
+          const wb = getWeekBounds(s.date);
+          key = wb.start;
+          title = `Semana: ${wb.label}`;
+        } else if (currentGroupBy === "month") {
+          key = s.date.slice(0, 7);
+          const dt = parseLocalDate(`${key}-01`);
+          title = dt.toLocaleDateString("es-DO", { month: "long", year: "numeric" });
+          title = title.charAt(0).toUpperCase() + title.slice(1);
+        }
+
+        if (!groups.has(key)) {
+          groups.set(key, { title, items: [], usd: 0, paidBase: 0, pendingBase: 0, official: 0, user: 0, pendingIds: [], paidIds: [] });
+        }
+        const g = groups.get(key);
+        const m = calcServiceMetrics(s);
+        g.items.push(s);
+        g.usd += m.usd;
+        if (m.isPaid) {
+          g.paidBase += m.dailyPaidDop;
+          g.paidIds.push(s.id);
+        } else {
+          g.pendingBase += m.dailyPaidDop;
+          g.pendingIds.push(s.id);
+        }
+        g.official += m.officialColita;
+        g.user += m.userColita;
+      });
+
+      const showDriverName = session?.adminUnlocked && currentReportDriverFilter === "ALL";
+
+      container.innerHTML = Array.from(groups.values())
+        .map((g, groupIdx) => {
+          reportGroupActions[groupIdx] = {
+            title: g.title,
+            pendingIds: g.pendingIds,
+            paidIds: g.paidIds
+          };
+
+          const groupPayActionHtml = g.pendingIds.length > 0
+            ? `<button type="button" onclick="markGroupPaidStatus(${groupIdx}, true)" class="no-print px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition">Marcar todos cobrados (${g.pendingIds.length})</button>`
+            : `<span class="no-print inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">&#10003; Todo cobrado <button type="button" onclick="markGroupPaidStatus(${groupIdx}, false)" class="underline text-slate-500 hover:text-rose-600 font-semibold">Desmarcar</button></span>`;
+
+          const rowsHtml = g.items
+            .map((s) => {
+              const m = calcServiceMetrics(s);
+              const hotelBadge =
+                s.hotel === "Courtyard"
+                  ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800">Courtyard</span>`
+                  : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900">InterContinental</span>`;
+
+              const driverTag = showDriverName
+                ? `<span class="text-[11px] font-bold text-slate-700">&bull; ${escapeHtml(s.driverName)}</span>`
+                : "";
+
+              const userRateText = m.hasUserRate
+                ? `<span class="text-sky-700 font-semibold">Tasa Usu: ${m.uRate.toFixed(2)} (${fmtDop(m.userColita)})</span>`
+                : `<span class="text-slate-400">Sin tasa usuario</span>`;
+
+              const paidDateTag = m.isPaid && m.basePaidDate
+                ? `<span class="text-emerald-700 font-medium">Cobrado: ${escapeHtml(m.basePaidDate)}</span>`
+                : "";
+
+              const { btn: payBtn, printBadge } = renderPayStatusControls(s, m);
+              const safeId = escapeHtml(s.id);
+
+              return `
+                <div class="p-3.5 hover:bg-slate-50/80 transition flex items-start justify-between gap-3">
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      ${hotelBadge}
+                      <span class="text-xs font-semibold text-slate-500 tabular-nums">${s.date}</span>
+                      ${driverTag}
+                      ${printBadge}
+                    </div>
+                    ${s.comment ? `<p class="text-xs text-slate-700 font-medium break-words">${escapeHtml(s.comment)}</p>` : ""}
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 tabular-nums">
+                      <span>Base (${m.base.toFixed(2)}): <strong class="${m.isPaid ? "text-emerald-700" : "text-amber-700"}">${fmtDop(m.dailyPaidDop)}</strong></span>
+                      <span>Tasa Gen: <strong class="text-slate-700">${m.genRate.toFixed(2)}</strong></span>
+                      ${userRateText}
+                      ${paidDateTag}
+                    </div>
+                  </div>
+
+                  <div class="text-right shrink-0 space-y-1">
+                    <div class="text-xs font-bold text-slate-500 tabular-nums">${fmtUsd(m.usd)}</div>
+                    <div class="text-sm font-extrabold ${m.officialColita <= 0 ? "text-rose-600" : "text-emerald-600"} tabular-nums">${fmtDop(m.officialColita)}</div>
+                    <div class="flex flex-wrap items-center justify-end gap-1.5 pt-0.5 no-print">
+                      ${payBtn}
+                      <button type="button" onclick="openEditModal('${safeId}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700">Editar</button>
+                      <button type="button" onclick="deleteService('${safeId}')" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-600">Borrar</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+          return `
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden print-shadow-none">
+              <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 space-y-2">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div class="tabular-nums">
+                    <h3 class="text-sm font-bold text-slate-900">${escapeHtml(g.title)}</h3>
+                    <div class="text-[11px] text-slate-500">${g.items.length} servicio(s) &bull; Facturado: <strong class="text-slate-700">${fmtUsd(g.usd)}</strong></div>
+                  </div>
+                  <div class="text-right tabular-nums">
+                    <div class="text-sm font-extrabold ${g.official <= 0 && g.items.length > 0 ? "text-rose-600" : "text-emerald-700"}">Colita: ${fmtDop(g.official)}</div>
+                    <div class="text-[11px] text-sky-700">Tasa Usuario: ${fmtDop(g.user)}</div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 text-[11px] tabular-nums">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                    <span class="text-slate-600">Cobrado s/colita: <strong class="text-emerald-700 font-bold">${fmtDop(g.paidBase)}</strong></span>
+                    <span class="text-slate-600">Por cobrar s/colita: <strong class="text-amber-700 font-bold">${fmtDop(g.pendingBase)}</strong></span>
+                  </div>
+                  ${groupPayActionHtml}
+                </div>
+              </div>
+              <div class="divide-y divide-slate-100">${rowsHtml}</div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    // ==================== ADMIN ACTIONS ====================
+    function updateAdminRateHint() {
+      const gen = parseFloat($("adminGeneralRateInput").value);
+      const base = parseFloat($("adminBaseRateInput").value);
+      const invalid = !isNaN(gen) && !isNaN(base) && base >= gen;
+      $("adminRateInvalidHint").classList.toggle("hidden", !invalid);
+    }
+
+    $("adminGeneralRateInput").addEventListener("input", updateAdminRateHint);
+    $("adminBaseRateInput").addEventListener("input", updateAdminRateHint);
+
+    $("btnSaveRates").addEventListener("click", async () => {
+      const gen = parseFloat($("adminGeneralRateInput").value);
+      const base = parseFloat($("adminBaseRateInput").value);
+      if (isNaN(gen) || gen <= 0 || isNaN(base) || base <= 0) {
+        showToast("Ingresa tasas válidas.", true);
+        return;
+      }
+      if (base >= gen) {
+        $("adminRateInvalidHint").classList.remove("hidden");
+        showToast("Bloqueado: la Tasa Base no puede ser igual o mayor que la Tasa General.", true);
+        return;
+      }
+      try {
+        await setDoc(doc(db, "config", "settings"), {
+          ...config,
+          generalRate: gen,
+          baseRate: base
+        });
+        showToast("Tasas actualizadas correctamente");
+      } catch (err) {
+        showToast("Error al guardar tasas", true);
+      }
+    });
+
+    $("btnApplyBulkRate").addEventListener("click", async () => {
+      const startDate = $("bulkRateStartDate").value;
+      const endDate = $("bulkRateEndDate").value;
+      const bulkHotel = $("bulkRateHotel").value;
+      const newRate = parseFloat($("bulkRateValue").value);
+
+      if (!startDate || !endDate || isNaN(newRate) || newRate <= 0) {
+        showToast("Selecciona fecha Desde, Hasta y una tasa válida.", true);
+        return;
+      }
+      if (startDate > endDate) {
+        showToast("La fecha 'Desde' no puede ser mayor que 'Hasta'.", true);
+        return;
+      }
+
+      const matching = services.filter((s) => {
+        const inDate = s.date >= startDate && s.date <= endDate;
+        const inHotel = bulkHotel === "ALL" || s.hotel === bulkHotel;
+        return inDate && inHotel;
+      });
+
+      if (matching.length === 0) {
+        showToast("No hay servicios registrados con ese filtro.", true);
+        return;
+      }
+
+      const badServices = matching.filter((s) => {
+        const srvBase = Number(s.baseRate ?? config.baseRate ?? 50);
+        return newRate <= srvBase;
+      });
+      const warnText = badServices.length > 0
+        ? `⚠️ ADVERTENCIA: Con RD$ ${newRate.toFixed(2)}, ${badServices.length} de ${matching.length} servicio(s) quedarían con colita en RD$ 0.00 o NEGATIVA porque su Tasa Base es igual o mayor.\n\n`
+        : "";
+
+      const rangeText = startDate === endDate ? `del ${startDate}` : `del ${startDate} al ${endDate}`;
+      const hotelText = bulkHotel === "ALL" ? "en todos los hoteles" : `en ${bulkHotel}`;
+      if (!confirm(`${warnText}¿Actualizar la Tasa General a RD$ ${newRate.toFixed(2)} en ${matching.length} servicio(s) ${rangeText} (${hotelText})?\n\nLa tasa personal de los choferes no cambiará.`)) {
+        return;
+      }
+
+      try {
+        for (let i = 0; i < matching.length; i += 450) {
+          const chunk = matching.slice(i, i + 450);
+          const batch = writeBatch(db);
+          chunk.forEach((s) => {
+            batch.update(doc(db, "services", s.id), { generalRate: newRate });
+          });
+          await batch.commit();
+        }
+        $("bulkRateValue").value = "";
+        showToast(`${matching.length} servicio(s) actualizados a RD$ ${newRate.toFixed(2)}`);
+      } catch (err) {
+        showToast("Error en actualización por rango", true);
+      }
+    });
+
+    // Bulk payment controls (Panel Admin -> 2. Control de Cobros por Rango de Fechas)
+    function getBulkPayMatching() {
+      const startDate = $("bulkPayStartDate").value;
+      const endDate = $("bulkPayEndDate").value;
+      const hotel = $("bulkPayHotel").value;
+      const driver = $("bulkPayDriver").value;
+
+      if (!startDate || !endDate || startDate > endDate) {
+        return { valid: false, startDate, endDate, hotel, driver, items: [] };
+      }
+
+      const items = services.filter((s) => {
+        const inDate = s.date >= startDate && s.date <= endDate;
+        const inHotel = hotel === "ALL" || s.hotel === hotel;
+        const inDriver = driver === "ALL" || s.driverCedula === driver;
+        return inDate && inHotel && inDriver;
+      });
+      return { valid: true, startDate, endDate, hotel, driver, items };
+    }
+
+    function updateBulkPayPreview() {
+      const res = getBulkPayMatching();
+      const el = $("bulkPayPreview");
+      if (!el) return;
+      if (!res.startDate || !res.endDate) {
+        el.textContent = "Selecciona fecha Desde y Hasta para ver los servicios coincidentes.";
+        return;
+      }
+      if (!res.valid) {
+        el.innerHTML = `<span class="text-rose-600 font-semibold">La fecha 'Desde' no puede ser mayor que 'Hasta'.</span>`;
+        return;
+      }
+      const pendingItems = res.items.filter((s) => !isServicePaid(s));
+      const paidCount = res.items.length - pendingItems.length;
+      const pendingDop = pendingItems.reduce((acc, s) => acc + calcServiceMetrics(s).dailyPaidDop, 0);
+      el.innerHTML = `<strong>${res.items.length}</strong> servicio(s) coincidentes &bull; <strong class="text-amber-700">${pendingItems.length} pendientes (${fmtDop(pendingDop)})</strong> &bull; <strong class="text-emerald-700">${paidCount} cobrados</strong>`;
+    }
+
+    ["bulkPayStartDate", "bulkPayEndDate", "bulkPayHotel", "bulkPayDriver"].forEach((id) => {
+      $(id).addEventListener("change", updateBulkPayPreview);
+    });
+
+    async function runBulkPayUpdate(markPaid) {
+      const res = getBulkPayMatching();
+      if (!res.valid) {
+        showToast("Verifica las fechas Desde y Hasta.", true);
+        return;
+      }
+      const targetItems = res.items.filter((s) => (markPaid ? !isServicePaid(s) : isServicePaid(s)));
+      if (targetItems.length === 0) {
+        showToast(
+          markPaid
+            ? "No hay servicios pendientes con ese filtro."
+            : "No hay servicios cobrados con ese filtro.",
+          true
+        );
+        return;
+      }
+
+      const paidDate = markPaid ? ($("bulkPayPaidDate").value || getTodayLocal()) : null;
+      const rangeText = res.startDate === res.endDate ? `del ${res.startDate}` : `del ${res.startDate} al ${res.endDate}`;
+      const hotelText = res.hotel === "ALL" ? "todos los hoteles" : res.hotel;
+      const driverObj = drivers.find((d) => d.cedula === res.driver);
+      const driverText = res.driver === "ALL" ? "todos los choferes" : (driverObj ? driverObj.name : res.driver);
+
+      const actionMsg = markPaid
+        ? `¿Marcar como COBRADOS (fecha de cobro: ${paidDate}) ${targetItems.length} servicio(s) pendientes ${rangeText} (${hotelText}, ${driverText})?
+
+La colita no se modificará.`
+        : `¿Devolver a PENDIENTE ${targetItems.length} servicio(s) cobrados ${rangeText} (${hotelText}, ${driverText})?
+
+La colita no se modificará.`;
+
+      if (!confirm(actionMsg)) return;
+
+      try {
+        for (let i = 0; i < targetItems.length; i += 450) {
+          const chunk = targetItems.slice(i, i + 450);
+          const batch = writeBatch(db);
+          chunk.forEach((s) => {
+            batch.update(doc(db, "services", s.id), {
+              basePaid: markPaid,
+              basePaidDate: paidDate
+            });
+          });
+          await batch.commit();
+        }
+        showToast(
+          markPaid
+            ? `${targetItems.length} servicio(s) marcados como Cobrados`
+            : `${targetItems.length} servicio(s) devueltos a Pendiente`
+        );
+      } catch (err) {
+        showToast("Error al actualizar cobros por rango", true);
+      }
+    }
+
+    $("btnBulkMarkPaid").addEventListener("click", () => runBulkPayUpdate(true));
+    $("btnBulkMarkPending").addEventListener("click", () => runBulkPayUpdate(false));
+
+    $("newDriverCedula").addEventListener("input", (e) => {
+      const d = cleanCedula(e.target.value).slice(0, 11);
+      if (d.length > 10) e.target.value = `${d.slice(0, 3)}-${d.slice(3, 10)}-${d.slice(10)}`;
+      else if (d.length > 3) e.target.value = `${d.slice(0, 3)}-${d.slice(3)}`;
+      else e.target.value = d;
+    });
+
+    $("addDriverForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = $("newDriverName").value.trim();
+      const cedula = cleanCedula($("newDriverCedula").value);
+      if (!name || cedula.length < 6) {
+        showToast("Nombre y cédula válida requeridos.", true);
+        return;
+      }
+      try {
+        await setDoc(doc(db, "drivers", cedula), {
+          cedula,
+          cedulaFormatted: formatCedula(cedula),
+          name,
+          active: true,
+          createdAt: Date.now()
+        });
+        $("newDriverName").value = "";
+        $("newDriverCedula").value = "";
+        showToast(`Chofer ${name} agregado`);
+      } catch (err) {
+        showToast("Error al agregar chofer", true);
+      }
+    });
+
+    window.toggleDriverActive = async function (cedula, currentActive) {
+      try {
+        await updateDoc(doc(db, "drivers", cedula), { active: !currentActive });
+        showToast("Estado actualizado");
+      } catch (err) {
+        showToast("Error al actualizar estado", true);
+      }
+    };
+
+    window.deleteDriver = async function (cedula) {
+      const drv = drivers.find((d) => d.cedula === cedula);
+      const label = drv ? drv.name : cedula;
+      if (!confirm(`¿Eliminar a ${label} de la lista de choferes? (Sus servicios históricos se conservarán)`)) return;
+      try {
+        await deleteDoc(doc(db, "drivers", cedula));
+        showToast("Chofer eliminado de la lista");
+      } catch (err) {
+        showToast("Error al eliminar chofer", true);
+      }
+    };
+
+    function getDriverNetBalance(cedula) {
+      const drvServices = services.filter((s) => s.driverCedula === cedula);
+      const drvSettles = settlements.filter((st) => st.driverCedula === cedula);
+      const grossOfficial = drvServices.reduce((acc, s) => acc + calcServiceMetrics(s).officialColita, 0);
+      const totalAdvances = drvSettles.reduce((acc, st) => acc + Number(st.amountDop || 0), 0);
+      return grossOfficial - totalAdvances;
+    }
+
+    $("btnFillFullBalance").addEventListener("click", () => {
+      const cedula = $("settleDriverSelect").value;
+      if (!cedula) return;
+      const bal = getDriverNetBalance(cedula);
+      $("settleAmount").value = Math.max(0, bal).toFixed(2);
+    });
+
+    $("settlementForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const driverCedula = $("settleDriverSelect").value;
+      const drv = drivers.find((d) => d.cedula === driverCedula);
+      if (!drv) {
+        showToast("Selecciona un chofer.", true);
+        return;
+      }
+      const type = $("settleType").value;
+      const date = $("settleDate").value;
+      const amountDop = parseFloat($("settleAmount").value);
+      const note = $("settleNote").value.trim();
+
+      if (!date || isNaN(amountDop) || amountDop <= 0) {
+        showToast("Monto inválido.", true);
+        return;
+      }
+
+      try {
+        await addDoc(collection(db, "settlements"), {
+          driverCedula,
+          driverName: drv.name,
+          type,
+          date,
+          amountDop,
+          note,
+          createdAt: Date.now()
+        });
+        $("settleAmount").value = "";
+        $("settleNote").value = "";
+        showToast("Movimiento registrado");
+      } catch (err) {
+        showToast("Error al registrar adelanto", true);
+      }
+    });
+
+    window.deleteSettlement = async function (id) {
+      if (!confirm("¿Eliminar este adelanto/liquidación?")) return;
+      try {
+        await deleteDoc(doc(db, "settlements", id));
+        showToast("Registro eliminado");
+      } catch (err) {
+        showToast("Error al eliminar", true);
+      }
+    };
+
+    $("btnChangeAdminPass").addEventListener("click", async () => {
+      const newPass = $("newAdminPassInput").value.trim();
+      if (newPass.length < 4) {
+        showToast("Usa al menos 4 caracteres.", true);
+        return;
+      }
+      try {
+        await updateDoc(doc(db, "config", "settings"), { adminPassword: newPass });
+        $("newAdminPassInput").value = "";
+        showToast("Contraseña maestra actualizada");
+      } catch (err) {
+        showToast("Error al actualizar clave", true);
+      }
+    });
+
+    // ==================== EXPORTS & BACKUPS ====================
+    $("btnExportCsv").addEventListener("click", () => {
+      const list = getScopedServices();
+      if (list.length === 0) {
+        showToast("No hay datos para exportar.", true);
+        return;
+      }
+      const headers = [
+        "Fecha",
+        "Chofer",
+        "Cedula",
+        "Hotel",
+        "Monto_USD",
+        "Tasa_Base",
+        "Pago_Base_Sin_Colita_DOP",
+        "Estado_Cobro",
+        "Fecha_Cobro",
+        "Tasa_General",
+        "Colita_Oficial_DOP",
+        "Tasa_Usuario",
+        "Colita_Usuario_DOP",
+        "Comentario"
+      ];
+      const rows = list.map((s) => {
+        const m = calcServiceMetrics(s);
+        return [
+          s.date,
+          `"${(s.driverName || "").replace(/"/g, '""')}"`,
+          s.driverCedula,
+          s.hotel,
+          m.usd.toFixed(2),
+          m.base.toFixed(2),
+          m.dailyPaidDop.toFixed(2),
+          m.isPaid ? "Cobrado" : "Pendiente",
+          m.basePaidDate,
+          m.genRate.toFixed(2),
+          m.officialColita.toFixed(2),
+          m.hasUserRate ? m.uRate.toFixed(2) : "",
+          m.userColita.toFixed(2),
+          `"${(s.comment || "").replace(/"/g, '""')}"`
+        ].join(",");
+      });
+
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+      downloadFile(csvContent, `reporte_colitas_${getTodayLocal()}.csv`, "text/csv;charset=utf-8;");
+    });
+
+    $("btnExportGlobalCsv").addEventListener("click", () => {
+      const headers = [
+        "Chofer",
+        "Cedula",
+        "Total_USD",
+        "Base_Cobrada_Sin_Colita_DOP",
+        "Base_Pendiente_Sin_Colita_DOP",
+        "Colita_Oficial_Bruta_DOP",
+        "Colita_Usuario_DOP",
+        "Adelantos_Liquidado_DOP",
+        "Saldo_Neto_DOP"
+      ];
+      const rows = drivers.map((d) => {
+        const dSrvs = services.filter((s) => s.driverCedula === d.cedula);
+        const dStls = settlements.filter((st) => st.driverCedula === d.cedula);
+        let usd = 0, paidBase = 0, pendingBase = 0, off = 0, usr = 0;
+        dSrvs.forEach((s) => {
+          const m = calcServiceMetrics(s);
+          usd += m.usd;
+          if (m.isPaid) paidBase += m.dailyPaidDop;
+          else pendingBase += m.dailyPaidDop;
+          off += m.officialColita;
+          usr += m.userColita;
+        });
+        const adv = dStls.reduce((a, st) => a + Number(st.amountDop || 0), 0);
+        return [
+          `"${d.name.replace(/"/g, '""')}"`,
+          d.cedulaFormatted || d.cedula,
+          usd.toFixed(2),
+          paidBase.toFixed(2),
+          pendingBase.toFixed(2),
+          off.toFixed(2),
+          usr.toFixed(2),
+          adv.toFixed(2),
+          (off - adv).toFixed(2)
+        ].join(",");
+      });
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+      downloadFile(csvContent, `resumen_global_choferes_${getTodayLocal()}.csv`, "text/csv;charset=utf-8;");
+    });
+
+    $("btnDownloadJson").addEventListener("click", () => {
+      const { adminPassword, ...safeConfig } = config;
+      const backup = {
+        exportedAt: new Date().toISOString(),
+        config: safeConfig,
+        drivers,
+        services,
+        settlements
+      };
+      downloadFile(JSON.stringify(backup, null, 2), `respaldo_colitas_${getTodayLocal()}.json`, "application/json");
+    });
+
+    $("inputRestoreJson").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!Array.isArray(data.drivers) || !Array.isArray(data.services)) {
+          throw new Error("Formato inválido");
+        }
+        if (!confirm(`Se restaurarán ${data.drivers.length} choferes y ${data.services.length} servicios. ¿Continuar?`)) return;
+
+        const batch = writeBatch(db);
+        data.drivers.forEach((d) => batch.set(doc(db, "drivers", d.cedula), d));
+        data.services.forEach((s) => {
+          const { id, ...rest } = s;
+          batch.set(id ? doc(db, "services", id) : doc(collection(db, "services")), rest);
+        });
+        if (Array.isArray(data.settlements)) {
+          data.settlements.forEach((st) => {
+            const { id, ...rest } = st;
+            batch.set(id ? doc(db, "settlements", id) : doc(collection(db, "settlements")), rest);
+          });
+        }
+        await batch.commit();
+        showToast("Respaldo restaurado exitosamente");
+      } catch (err) {
+        showToast("Archivo JSON inválido o error al restaurar", true);
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // ==================== MASTER UI RENDER ====================
+    function refreshUI() {
+      if (!session) return;
+
+      const isAdmin = session.role === "admin" || session.adminUnlocked;
+      const isDriverWithCedula = Boolean(session.cedula);
+      const currentDriver = drivers.find((d) => d.cedula === session.cedula);
+
+      if (isDriverWithCedula && currentDriver) {
+        applyDriverFormDefaults(session.cedula, currentDriver);
+      }
+
+      // Header identity
+      if (isDriverWithCedula) {
+        $("headerUserName").textContent = currentDriver ? currentDriver.name : session.cedula;
+        $("headerUserSub").textContent = `Cédula: ${formatCedula(session.cedula)}`;
+        $("headerRoleBadge").textContent = session.adminUnlocked ? "Chofer + Admin" : "Chofer";
+      } else {
+        $("headerUserName").textContent = "Administrador General";
+        $("headerUserSub").textContent = "Vista Global del Sistema";
+        $("headerRoleBadge").textContent = "Admin";
+      }
+
+      // Admin tabs, exit button & selectors visibility
+      if (isAdmin) {
+        $("navTabAdmin").classList.remove("hidden");
+        $("reportAdminDriverFilterBox").classList.remove("hidden");
+        $("btnHeaderAdmin").textContent = "Panel Admin";
+      } else {
+        $("navTabAdmin").classList.add("hidden");
+        $("reportAdminDriverFilterBox").classList.add("hidden");
+        $("btnHeaderAdmin").textContent = "Admin";
+      }
+
+      if (session.role === "driver" && session.adminUnlocked) {
+        $("btnExitAdmin").classList.remove("hidden");
+      } else {
+        $("btnExitAdmin").classList.add("hidden");
+      }
+
+      if (session.role === "admin" && !session.cedula) {
+        $("adminServiceDriverWrapper").classList.remove("hidden");
+      } else {
+        $("adminServiceDriverWrapper").classList.add("hidden");
+      }
+
+      // Rates strips & inputs
+      const base = Number(config.baseRate || 50);
+      const gen = Number(config.generalRate || 60);
+      const rateDiff = gen - base;
+      $("stripBaseRate").textContent = fmtDop(base);
+      $("stripGeneralRate").textContent = fmtDop(gen);
+      const stripDiffEl = $("stripDiffRate");
+      stripDiffEl.textContent = `${rateDiff >= 0 ? "+" : ""}RD$ ${rateDiff.toFixed(2)}/USD`;
+      stripDiffEl.className = rateDiff > 0 ? "text-emerald-600 tabular-nums" : "text-rose-600 font-bold tabular-nums";
+      $("serviceGeneralRateDisplay").value = `RD$ ${gen.toFixed(2)}`;
+
+      // Warning banner if current config has Base >= General
+      const rateWarnEl = $("rateWarningBanner");
+      if (base >= gen) {
+        $("rateWarningBannerText").textContent = `Atención: la Tasa Base (RD$ ${base.toFixed(2)}) es igual o mayor que la Tasa General (RD$ ${gen.toFixed(2)}). La colita oficial saldrá en RD$ 0.00 o negativa. Corrige los valores en Panel Admin → 1. Control de Tasas Oficiales.`;
+        rateWarnEl.classList.remove("hidden");
+      } else {
+        rateWarnEl.classList.add("hidden");
+      }
+
+      // Admin-only amber notice if historical services have Base >= General
+      const histWarnEl = $("histRateWarningBanner");
+      if (isAdmin) {
+        const badHistCount = services.filter((s) => {
+          const m = calcServiceMetrics(s);
+          return m.base >= m.genRate;
+        }).length;
+        if (badHistCount > 0) {
+          $("histRateWarningBannerText").textContent = `Hay ${badHistCount} servicio(s) histórico(s) con Tasa Base igual o mayor que Tasa General (colita en RD$ 0.00 o negativa). Puedes corregirlos desde Editar Servicio (Admin) o con la actualización masiva por rango.`;
+          histWarnEl.classList.remove("hidden");
+        } else {
+          histWarnEl.classList.add("hidden");
+        }
+      } else {
+        histWarnEl.classList.add("hidden");
+      }
+
+      if (document.activeElement !== $("adminGeneralRateInput")) {
+        $("adminGeneralRateInput").value = gen;
+      }
+      if (document.activeElement !== $("adminBaseRateInput")) {
+        $("adminBaseRateInput").value = base;
+      }
+      updateAdminRateHint();
+      updateFormPreview();
+
+      // KPI Calculations (Driver's own OR Global if pure Admin)
+      const kpiServices = isDriverWithCedula
+        ? services.filter((s) => s.driverCedula === session.cedula)
+        : services;
+
+      const kpiSettlements = isDriverWithCedula
+        ? settlements.filter((st) => st.driverCedula === session.cedula)
+        : settlements;
+
+      const currentWeek = getWeekBounds(getTodayLocal());
+      $("kpiWeekRange").textContent = currentWeek.label;
+
+      let weekOfficial = 0, weekUser = 0, weekUsd = 0, weekPaidBase = 0, weekPendingBase = 0;
+      let totalGrossOfficial = 0, totalUsd = 0, totalPaidBase = 0, totalPendingBase = 0;
+      let courtyardUsd = 0, interUsd = 0;
+
+      kpiServices.forEach((s) => {
+        const m = calcServiceMetrics(s);
+        totalGrossOfficial += m.officialColita;
+        totalUsd += m.usd;
+        if (m.isPaid) totalPaidBase += m.dailyPaidDop;
+        else totalPendingBase += m.dailyPaidDop;
+
+        if (s.hotel === "Courtyard") courtyardUsd += m.usd;
+        else if (s.hotel === "InterContinental") interUsd += m.usd;
+
+        if (s.date >= currentWeek.start && s.date <= currentWeek.end) {
+          weekOfficial += m.officialColita;
+          weekUser += m.userColita;
+          weekUsd += m.usd;
+          if (m.isPaid) weekPaidBase += m.dailyPaidDop;
+          else weekPendingBase += m.dailyPaidDop;
+        }
+      });
+
+      const totalAdvances = kpiSettlements.reduce((acc, st) => acc + Number(st.amountDop || 0), 0);
+      const netTotal = totalGrossOfficial - totalAdvances;
+
+      $("kpiWeekOfficial").textContent = fmtDop(weekOfficial);
+      $("kpiWeekPaidBase").textContent = fmtDop(weekPaidBase);
+      $("kpiWeekPendingBase").textContent = fmtDop(weekPendingBase);
+      $("kpiWeekUsd").textContent = fmtUsd(weekUsd);
+      $("kpiWeekUserColita").textContent = fmtDop(weekUser);
+
+      $("kpiTotalNet").textContent = fmtDop(netTotal);
+      $("kpiTotalPaidBase").textContent = fmtDop(totalPaidBase);
+      $("kpiTotalPendingBase").textContent = fmtDop(totalPendingBase);
+      $("kpiTotalUsd").textContent = fmtUsd(totalUsd);
+      $("kpiTotalGross").textContent = fmtDop(totalGrossOfficial);
+      $("kpiTotalAdvances").textContent = `-${fmtDop(totalAdvances)}`;
+
+      $("stripCourtyardUsd").textContent = fmtUsd(courtyardUsd);
+      $("stripInterUsd").textContent = fmtUsd(interUsd);
+
+      // Populate driver dropdowns
+      const driverOptionsHtml = drivers
+        .map((d) => `<option value="${d.cedula}">${escapeHtml(d.name)} (${d.cedulaFormatted || d.cedula})</option>`)
+        .join("");
+
+      const prevSrvDriver = $("serviceDriverSelect").value;
+      $("serviceDriverSelect").innerHTML = driverOptionsHtml || `<option value="">Sin choferes registrados</option>`;
+      if ([...$("serviceDriverSelect").options].some((o) => o.value === prevSrvDriver)) {
+        $("serviceDriverSelect").value = prevSrvDriver;
+      }
+
+      const prevSettleDriver = $("settleDriverSelect").value;
+      $("settleDriverSelect").innerHTML = driverOptionsHtml || `<option value="">Sin choferes registrados</option>`;
+      if ([...$("settleDriverSelect").options].some((o) => o.value === prevSettleDriver)) {
+        $("settleDriverSelect").value = prevSettleDriver;
+      }
+
+      const prevFilter = $("reportDriverFilter").value || currentReportDriverFilter;
+      $("reportDriverFilter").innerHTML = `<option value="ALL">Todos los choferes (Reporte Global)</option>` + driverOptionsHtml;
+      if ([...$("reportDriverFilter").options].some((o) => o.value === prevFilter)) {
+        $("reportDriverFilter").value = prevFilter;
+      }
+
+      const prevBulkPayDriver = $("bulkPayDriver").value || "ALL";
+      $("bulkPayDriver").innerHTML = `<option value="ALL">Todos</option>` + driverOptionsHtml;
+      if ([...$("bulkPayDriver").options].some((o) => o.value === prevBulkPayDriver)) {
+        $("bulkPayDriver").value = prevBulkPayDriver;
+      }
+      updateBulkPayPreview();
+
+      // Render Advances list
+      const advContainer = $("advancesListContainer");
+      if (kpiSettlements.length === 0) {
+        advContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Aún no hay adelantos ni liquidaciones registradas.</p>`;
+      } else {
+        advContainer.innerHTML = kpiSettlements
+          .map((st) => {
+            const badge =
+              st.type === "liquidacion"
+                ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Liquidación</span>`
+                : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">Adelanto</span>`;
+            const delBtn = isAdmin
+              ? `<button onclick="deleteSettlement('${st.id}')" class="text-xs text-rose-500 hover:underline ml-2 no-print">Borrar</button>`
+              : "";
+            return `
+              <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    ${badge}
+                    <span class="text-xs font-semibold text-slate-500 tabular-nums">${st.date}</span>
+                    ${!isDriverWithCedula ? `<span class="text-xs font-bold text-slate-700">&bull; ${escapeHtml(st.driverName)}</span>` : ""}
+                  </div>
+                  ${st.note ? `<p class="text-xs text-slate-600 mt-1">${escapeHtml(st.note)}</p>` : ""}
+                </div>
+                <div class="text-right tabular-nums">
+                  <span class="text-sm font-extrabold text-rose-600">-${fmtDop(st.amountDop)}</span>
+                  ${delBtn}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Render Admin Drivers Whitelist & Global Summary Table
+      if (isAdmin) {
+        const drvListEl = $("adminDriversList");
+        if (drivers.length === 0) {
+          drvListEl.innerHTML = `<p class="p-4 text-xs text-slate-400 text-center">No hay choferes registrados. Agrega el primero arriba.</p>`;
+        } else {
+          drvListEl.innerHTML = drivers
+            .map((d) => {
+              const statusBtn = d.active !== false
+                ? `<button onclick="toggleDriverActive('${d.cedula}', true)" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold">Activo</button>`
+                : `<button onclick="toggleDriverActive('${d.cedula}', false)" class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-600 text-[11px] font-bold">Inactivo</button>`;
+              return `
+                <div class="px-4 py-3 flex items-center justify-between gap-2 bg-white">
+                  <div>
+                    <p class="text-sm font-bold text-slate-800">${escapeHtml(d.name)}</p>
+                    <p class="text-xs text-slate-400 tabular-nums">${d.cedulaFormatted || d.cedula}</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${statusBtn}
+                    <button onclick="deleteDriver('${escapeHtml(d.cedula)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold">Eliminar</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+        }
+
+        const tbody = $("adminGlobalTableBody");
+        tbody.innerHTML = drivers
+          .map((d) => {
+            const dSrvs = services.filter((s) => s.driverCedula === d.cedula);
+            const dStls = settlements.filter((st) => st.driverCedula === d.cedula);
+            let usd = 0, paidBase = 0, pendingBase = 0, off = 0, usr = 0;
+            dSrvs.forEach((s) => {
+              const m = calcServiceMetrics(s);
+              usd += m.usd;
+              if (m.isPaid) paidBase += m.dailyPaidDop;
+              else pendingBase += m.dailyPaidDop;
+              off += m.officialColita;
+              usr += m.userColita;
+            });
+            const adv = dStls.reduce((a, st) => a + Number(st.amountDop || 0), 0);
+            const net = off - adv;
+            return `
+              <tr>
+                <td class="py-2.5 pr-2 font-bold text-slate-800">${escapeHtml(d.name)}</td>
+                <td class="py-2.5 px-2 text-right text-slate-600">${fmtUsd(usd)}</td>
+                <td class="py-2.5 px-2 text-right font-semibold text-emerald-700">${fmtDop(paidBase)}</td>
+                <td class="py-2.5 px-2 text-right font-semibold text-amber-700">${fmtDop(pendingBase)}</td>
+                <td class="py-2.5 px-2 text-right font-semibold text-emerald-700">${fmtDop(off)}</td>
+                <td class="py-2.5 px-2 text-right text-sky-700">${fmtDop(usr)}</td>
+                <td class="py-2.5 px-2 text-right text-rose-600">-${fmtDop(adv)}</td>
+                <td class="py-2.5 pl-2 text-right font-extrabold text-slate-900">${fmtDop(net)}</td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      renderQuickDayServices();
+      renderReports();
+    }
+
+    // ==================== BOOT ====================
+    updateInstallButtonsVisibility();
+    loadSavedSession();
+    initFirestoreListeners();
+  </script>
+</body>
+</html>
